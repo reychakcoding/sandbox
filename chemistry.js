@@ -361,6 +361,7 @@ function rule(id, ingredients, product, equation, explanation, productCount = 1,
   return {
     id, ingredients, product, products: { [product]: productCount }, equation, explanation, productCount,
     needsSpark: options.needsSpark ?? true, effect: options.effect || null, blastRadius: options.blastRadius || 0,
+    conditions: options.conditions || "",
   };
 }
 
@@ -515,6 +516,7 @@ function multiProductRule(id, ingredients, products, equation, explanation, opti
   return {
     id, ingredients, products, product, productCount, equation, explanation,
     needsSpark: options.needsSpark ?? true, effect: options.effect || null, blastRadius: options.blastRadius || 0,
+    conditions: options.conditions || "",
   };
 }
 
@@ -583,6 +585,501 @@ for (const [symbol, name, phase, atoms] of [
   ["Na2SO4", "Sodium sulfate", "solid", { Na: 2, S: 1, O: 4 }],
 ]) {
   addCompound(symbol, name, phase, atoms, `${name} is formed in a curated reaction; detailed reaction pathways and conditions are not modeled.`);
+}
+
+function greatestCommonDivisor(first, second) {
+  let a = Math.abs(first);
+  let b = Math.abs(second);
+  while (b !== 0) [a, b] = [b, a % b];
+  return a || 1;
+}
+
+function reducedRecipeSide(counts) {
+  const divisor = Object.values(counts).reduce(greatestCommonDivisor, 0);
+  return Object.fromEntries(Object.entries(counts).sort(([first], [second]) => first.localeCompare(second))
+    .map(([symbol, count]) => [symbol, count / divisor]));
+}
+
+function addGeneratedReaction(id, ingredients, products, explanation, options = {}) {
+  const scale = [...Object.values(ingredients), ...Object.values(products)].reduce(greatestCommonDivisor, 0);
+  const reactants = Object.fromEntries(Object.entries(ingredients).map(([symbol, count]) => [symbol, count / scale]));
+  const outputs = Object.fromEntries(Object.entries(products).map(([symbol, count]) => [symbol, count / scale]));
+  const signature = (counts) => JSON.stringify(reducedRecipeSide(counts));
+  const duplicate = REACTIONS.some((reaction) =>
+    signature(reaction.ingredients) === signature(reactants)
+    && signature(reaction.products) === signature(outputs),
+  );
+  if (duplicate) return false;
+  for (const symbol of [...Object.keys(reactants), ...Object.keys(outputs)]) {
+    if (!COMPOUNDS[symbol] && !elementNameBySymbol.has(symbol)) throw new Error(`Unknown species in generated reaction ${id}: ${symbol}`);
+  }
+  const safeId = id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const equationSide = (counts) => Object.entries(counts)
+    .map(([symbol, count]) => equationTerm(symbol, count))
+    .join(" + ");
+  REACTIONS.push(multiProductRule(
+    safeId,
+    reactants,
+    outputs,
+    `${equationSide(reactants)} → ${equationSide(outputs)}`,
+    explanation,
+    options,
+  ));
+  return true;
+}
+
+const reactionCations = [
+  ["Li", 1, "Lithium"], ["Na", 1, "Sodium"], ["K", 1, "Potassium"], ["Rb", 1, "Rubidium"], ["Cs", 1, "Cesium"],
+  ["Be", 2, "Beryllium"], ["Mg", 2, "Magnesium"], ["Ca", 2, "Calcium"], ["Sr", 2, "Strontium"], ["Ba", 2, "Barium"],
+  ["Al", 3, "Aluminum"], ["Fe", 2, "Iron(II)"], ["Fe", 3, "Iron(III)"], ["Cu", 2, "Copper(II)"],
+  ["Zn", 2, "Zinc"], ["Mn", 2, "Manganese(II)"], ["Co", 2, "Cobalt(II)"], ["Ni", 2, "Nickel(II)"],
+  ["Cr", 3, "Chromium(III)"], ["Cd", 2, "Cadmium"], ["Sn", 2, "Tin(II)"], ["Pb", 2, "Lead(II)"],
+  ["Bi", 3, "Bismuth(III)"], ["Ga", 3, "Gallium"], ["In", 3, "Indium"], ["Sc", 3, "Scandium"],
+  ["Y", 3, "Yttrium"], ["La", 3, "Lanthanum"],
+].map(([symbol, charge, name]) => ({ symbol, charge, name }));
+
+const acidTemplates = [
+  { symbol: "HClaq", formula: "HCl(aq)", name: "Hydrochloric acid", protons: 1, anion: { formula: "Cl", name: "chloride", charge: 1, atoms: { Cl: 1 } } },
+  { symbol: "HBr_aq", formula: "HBr(aq)", name: "Hydrobromic acid", protons: 1, anion: { formula: "Br", name: "bromide", charge: 1, atoms: { Br: 1 } } },
+  { symbol: "HNO3", formula: "HNO3", name: "Nitric acid", protons: 1, anion: { formula: "NO3", name: "nitrate", charge: 1, atoms: { N: 1, O: 3 } } },
+  { symbol: "H2SO4", formula: "H2SO4", name: "Sulfuric acid", protons: 2, anion: { formula: "SO4", name: "sulfate", charge: 2, atoms: { S: 1, O: 4 } } },
+  { symbol: "H3PO4", formula: "H3PO4", name: "Phosphoric acid", protons: 3, anion: { formula: "PO4", name: "phosphate", charge: 3, atoms: { P: 1, O: 4 } } },
+  { symbol: "H2CO3", formula: "H2CO3(aq)", name: "Carbonic acid", protons: 2, anion: { formula: "CO3", name: "carbonate", charge: 2, atoms: { C: 1, O: 3 } } },
+  { symbol: "H2SO3", formula: "H2SO3(aq)", name: "Sulfurous acid", protons: 2, anion: { formula: "SO3", name: "sulfite", charge: 2, atoms: { S: 1, O: 3 } } },
+  { symbol: "HC2H3O2", formula: "HC2H3O2", name: "Acetic acid", protons: 1, anion: { formula: "C2H3O2", name: "acetate", charge: 1, atoms: { C: 2, H: 3, O: 2 } } },
+  { symbol: "H2C2O4", formula: "H2C2O4", name: "Oxalic acid", protons: 2, anion: { formula: "C2O4", name: "oxalate", charge: 2, atoms: { C: 2, O: 4 } } },
+];
+
+for (const acid of acidTemplates) {
+  const atoms = { ...acid.anion.atoms, H: (acid.anion.atoms.H || 0) + acid.protons };
+  addCompound(acid.symbol, acid.name, "liquid", atoms, `${acid.name} is modeled in solution; dissociation and solvent behavior are simplified.`);
+  COMPOUNDS[acid.symbol].formula = subscriptFormula(acid.formula);
+}
+
+COMPOUNDS.HI.phase = "gas";
+COMPOUNDS.HI.name = "Hydrogen iodide";
+COMPOUNDS.HI.description = "Hydrogen iodide is a gas at room temperature and dissolves readily in water.";
+addCompound("HIaq", "Hydroiodic acid", "liquid", { H: 1, I: 1 }, "Hydroiodic acid is modeled in solution; dissociation and solvent behavior are simplified.");
+COMPOUNDS.HIaq.formula = "HI(aq)";
+
+addGeneratedReaction("dissolve-hydrogen-chloride", { HCl: 1, H2O: 1 }, { HClaq: 1, H2O: 1 }, "Hydrogen chloride dissolves in water to form hydrochloric acid; ionization and heat transfer are simplified.", { needsSpark: false, conditions: "Dissolving in water" });
+addGeneratedReaction("dissolve-hydrogen-bromide", { HBr: 1, H2O: 1 }, { HBr_aq: 1, H2O: 1 }, "Hydrogen bromide dissolves in water to form hydrobromic acid; ionization and heat transfer are simplified.", { needsSpark: false, conditions: "Dissolving in water" });
+addGeneratedReaction("dissolve-hydrogen-iodide", { HI: 1, H2O: 1 }, { HIaq: 1, H2O: 1 }, "Hydrogen iodide dissolves in water to form hydroiodic acid; ionization and heat transfer are simplified.", { needsSpark: false, conditions: "Dissolving in water" });
+addGeneratedReaction("sulfuric-acid-formation", { SO3: 1, H2O: 1 }, { H2SO4: 1 }, "Sulfur trioxide hydrates to sulfuric acid; the industrial process and heat release are not modeled.", { needsSpark: false, conditions: "Hydration; heat release simplified" });
+addGeneratedReaction("nitric-acid-formation", { NO2: 4, O2: 1, H2O: 2 }, { HNO3: 4 }, "Nitrogen dioxide, oxygen, and water form nitric acid in the overall oxidation process; aqueous chemistry is simplified.", { needsSpark: true, conditions: "Oxidation in water; pathway simplified" });
+addGeneratedReaction("phosphoric-acid-formation", { P4O10: 1, H2O: 6 }, { H3PO4: 4 }, "Phosphorus pentoxide hydrates to phosphoric acid; the strong heat release is not modeled.", { needsSpark: false, conditions: "Hydration; heat release simplified" });
+
+function hydroxideSymbol(cation) {
+  return `${cation.symbol}OH${cation.charge === 1 ? "" : cation.charge}`;
+}
+
+function addHydroxide(cation) {
+  const symbol = hydroxideSymbol(cation);
+  const atoms = { [cation.symbol]: 1, O: cation.charge, H: cation.charge };
+  addCompound(symbol, `${cation.name} hydroxide`, "solid", atoms, `${cation.name} hydroxide is a solid; dissolved ions and solubility are not represented.`);
+  COMPOUNDS[symbol].formula = subscriptFormula(cation.charge === 1 ? `${cation.symbol}OH` : `${cation.symbol}(OH)${cation.charge}`);
+  return symbol;
+}
+
+function saltFormula(cation, anion) {
+  const divisor = greatestCommonDivisor(cation.charge, anion.charge);
+  const cationCount = anion.charge / divisor;
+  const anionCount = cation.charge / divisor;
+  const cationPart = `${cation.symbol}${cationCount === 1 ? "" : cationCount}`;
+  const anionPart = anionCount === 1 || Object.keys(anion.atoms).length === 1
+    ? `${anion.formula}${anionCount === 1 ? "" : anionCount}`
+    : `(${anion.formula})${anionCount}`;
+  const atoms = { [cation.symbol]: cationCount };
+  for (const [symbol, count] of Object.entries(anion.atoms)) atoms[symbol] = (atoms[symbol] || 0) + count * anionCount;
+  const symbol = `${cationPart}${anionPart}`;
+  const name = `${cation.name} ${anion.name}`;
+  addCompound(symbol, name, "solid", atoms, `${name} is represented as a solid product; aqueous solubility and ion separation are simplified.`);
+  COMPOUNDS[symbol].formula = subscriptFormula(symbol);
+  return { symbol, cationCount, anionCount, atoms };
+}
+
+const carbonateCationSymbols = new Set(["Li1", "Na1", "K1", "Rb1", "Cs1", "Mg2", "Ca2", "Sr2", "Ba2", "Zn2", "Fe2", "Mn2", "Co2", "Ni2", "Cd2", "Pb2"]);
+for (const cation of reactionCations) {
+  const base = addHydroxide(cation);
+  for (const acid of acidTemplates) {
+    if (acid.symbol === "H2CO3" && !carbonateCationSymbols.has(`${cation.symbol}${cation.charge}`)) continue;
+    const salt = saltFormula(cation, acid.anion);
+    const divisor = greatestCommonDivisor(cation.charge, acid.protons);
+    const baseCount = acid.protons / divisor;
+    const acidCount = cation.charge / divisor;
+    const waterCount = baseCount * cation.charge;
+    addGeneratedReaction(
+      `neutralization-${base}-${acid.symbol}`,
+      { [base]: baseCount, [acid.symbol]: acidCount },
+      { [salt.symbol]: 1, H2O: waterCount },
+      `${acid.name} neutralizes ${cation.name.toLowerCase()} hydroxide to form ${salt.symbol} and water. Aqueous mixing and dissolved ions are simplified.`,
+      { needsSpark: false, conditions: "Aqueous acid-base neutralization; solution states simplified" },
+    );
+  }
+}
+
+const carbonateCations = reactionCations.filter((cation) => carbonateCationSymbols.has(`${cation.symbol}${cation.charge}`));
+for (const cation of carbonateCations) {
+  const divisor = greatestCommonDivisor(cation.charge, 2);
+  const metalCount = 2 / divisor;
+  const carbonateCount = cation.charge / divisor;
+  const carbonateSymbol = `${cation.symbol}${metalCount === 1 ? "" : metalCount}${carbonateCount === 1 ? "CO3" : `(CO3)${carbonateCount}`}`;
+  const carbonateAtoms = { [cation.symbol]: metalCount, C: carbonateCount, O: carbonateCount * 3 };
+  addCompound(carbonateSymbol, `${cation.name} carbonate`, "solid", carbonateAtoms, `${cation.name} carbonate is a solid; thermal stability depends on the cation.`);
+  for (const acid of acidTemplates.filter((item) => item.symbol !== "H2CO3")) {
+    const salt = saltFormula(cation, acid.anion);
+    const metalPerSalt = salt.cationCount;
+    const carbonateScale = metalPerSalt / greatestCommonDivisor(metalPerSalt, metalCount);
+    const saltCount = metalCount * carbonateScale / metalPerSalt;
+    const acidCount = saltCount * salt.anionCount;
+    const gasCount = carbonateCount * carbonateScale;
+    addGeneratedReaction(
+      `carbonate-acid-${carbonateSymbol}-${acid.symbol}`,
+      { [carbonateSymbol]: carbonateScale, [acid.symbol]: acidCount },
+      { [salt.symbol]: saltCount, CO2: gasCount, H2O: gasCount },
+      `${acid.name} reacts with ${cation.name.toLowerCase()} carbonate to form a salt, water, and carbon dioxide gas. CO₂ is present as a gas particle in the sandbox; solution details are simplified.`,
+      { needsSpark: false, conditions: "Aqueous acid-carbonate reaction; CO₂ released" },
+    );
+  }
+}
+
+const basicOxideCations = reactionCations.filter((cation) =>
+  ["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba", "Al", "Fe", "Cu", "Zn", "Mn", "Co", "Ni", "Cr", "Cd", "Sn", "Pb", "Bi", "Ga", "In", "Sc", "Y", "La"].includes(cation.symbol),
+);
+const basicOxides = [];
+for (const cation of basicOxideCations) {
+  const divisor = greatestCommonDivisor(cation.charge, 2);
+  const metalCount = 2 / divisor;
+  const oxygenCount = cation.charge / divisor;
+  const symbol = `${cation.symbol}${metalCount === 1 ? "" : metalCount}O${oxygenCount === 1 ? "" : oxygenCount}`;
+  const atoms = { [cation.symbol]: metalCount, O: oxygenCount };
+  addCompound(symbol, `${cation.name} oxide`, "solid", atoms, `${cation.name} oxide is included in selected acid-base reactions; oxide reactivity and preparation conditions are simplified.`);
+  COMPOUNDS[symbol].formula = subscriptFormula(symbol);
+  basicOxides.push({ cation, symbol, metalCount, oxygenCount });
+}
+
+for (const oxide of basicOxides) {
+  for (const acid of acidTemplates) {
+    const salt = saltFormula(oxide.cation, acid.anion);
+    const oxideScale = salt.cationCount / greatestCommonDivisor(salt.cationCount, oxide.metalCount);
+    const saltCount = oxide.metalCount * oxideScale / salt.cationCount;
+    const acidCount = saltCount * salt.anionCount;
+    const waterCount = oxide.oxygenCount * oxideScale;
+    addGeneratedReaction(
+      `oxide-acid-${oxide.symbol}-${acid.symbol}`,
+      { [oxide.symbol]: oxideScale, [acid.symbol]: acidCount },
+      { [salt.symbol]: saltCount, H2O: waterCount },
+      `${acid.name} reacts with ${oxide.cation.name.toLowerCase()} oxide to form a salt and water; solution states and conditions are simplified.`,
+      { needsSpark: false, conditions: "Acid-base reaction; aqueous mixing simplified" },
+    );
+  }
+}
+
+const carbonRoots = ["", "meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec"];
+const alkaneNames = ["", "methane", "ethane", "propane", "butane", "pentane", "hexane", "heptane", "octane", "nonane", "decane", "undecane", "dodecane"];
+const alkeneNames = ["", "", "ethene", "prop-1-ene", "but-1-ene", "pent-1-ene", "hex-1-ene", "hept-1-ene", "oct-1-ene", "non-1-ene", "dec-1-ene", "undec-1-ene", "dodec-1-ene"];
+const alkyneNames = ["", "", "ethyne", "prop-1-yne", "but-1-yne", "pent-1-yne", "hex-1-yne", "hept-1-yne", "oct-1-yne", "non-1-yne", "dec-1-yne", "undec-1-yne", "dodec-1-yne"];
+
+function hydrocarbonFormula(carbonCount, hydrogenCount) {
+  return `C${carbonCount === 1 ? "" : carbonCount}H${hydrogenCount}`;
+}
+
+function formulaAtoms(carbonCount, hydrogenCount, oxygenCount = 0) {
+  const atoms = { C: carbonCount, H: hydrogenCount };
+  if (oxygenCount) atoms.O = oxygenCount;
+  return atoms;
+}
+
+function hydrocarbonPhase(carbonCount) {
+  return carbonCount <= 4 ? "gas" : "liquid";
+}
+
+const alkanes = new Map();
+const alkenes = new Map();
+const alkynes = new Map();
+for (let carbonCount = 1; carbonCount <= 12; carbonCount += 1) {
+  const formula = hydrocarbonFormula(carbonCount, 2 * carbonCount + 2);
+  const atoms = formulaAtoms(carbonCount, 2 * carbonCount + 2);
+  addCompound(formula, alkaneNames[carbonCount], hydrocarbonPhase(carbonCount), atoms, `${alkaneNames[carbonCount]} is a straight-chain alkane; isomer selection and combustion conditions are simplified.`);
+  alkanes.set(carbonCount, formula);
+  if (carbonCount < 2) continue;
+
+  const alkeneFormula = hydrocarbonFormula(carbonCount, 2 * carbonCount);
+  const alkeneAtoms = formulaAtoms(carbonCount, 2 * carbonCount);
+  addCompound(alkeneFormula, alkeneNames[carbonCount], hydrocarbonPhase(carbonCount), alkeneAtoms, `${alkeneNames[carbonCount]} is modeled as a straight-chain terminal alkene; stereochemistry and isomers are simplified.`);
+  alkenes.set(carbonCount, alkeneFormula);
+
+  const alkyneFormula = hydrocarbonFormula(carbonCount, 2 * carbonCount - 2);
+  const alkyneAtoms = formulaAtoms(carbonCount, 2 * carbonCount - 2);
+  addCompound(alkyneFormula, alkyneNames[carbonCount], hydrocarbonPhase(carbonCount), alkyneAtoms, `${alkyneNames[carbonCount]} is modeled as a straight-chain terminal alkyne; isomers are simplified.`);
+  alkynes.set(carbonCount, alkyneFormula);
+}
+
+function addCombustionReactions(symbol, atoms, name) {
+  const carbonCount = atoms.C;
+  const hydrogenCount = atoms.H;
+  const oxygenCount = atoms.O || 0;
+  const completeOxygen = 2 * carbonCount + hydrogenCount / 2 - oxygenCount;
+  const incompleteOxygen = carbonCount + hydrogenCount / 2 - oxygenCount;
+  if (!Number.isInteger(completeOxygen)) throw new Error(`Non-integral complete combustion for ${symbol}`);
+  addGeneratedReaction(
+    `combustion-complete-${symbol}`,
+    { [symbol]: 2, O2: completeOxygen },
+    { CO2: 2 * carbonCount, H2O: hydrogenCount },
+    `Complete combustion of ${name} forms carbon dioxide and water. Water is shown at room-temperature phase after cooling; ignition and heat transfer are simplified.`,
+    { needsSpark: true, effect: "flash", conditions: "Ignition with excess oxygen; heat transfer simplified" },
+  );
+  if (incompleteOxygen > 0) {
+    addGeneratedReaction(
+      `combustion-incomplete-${symbol}`,
+      { [symbol]: 2, O2: incompleteOxygen },
+      { CO: 2 * carbonCount, H2O: hydrogenCount },
+      `Oxygen-limited combustion of ${name} can form carbon monoxide and water. Carbon monoxide is toxic; exposure is not simulated.`,
+      { needsSpark: true, effect: "flash", conditions: "Ignition with limited oxygen; CO is toxic" },
+    );
+  }
+}
+
+for (const [carbonCount, symbol] of alkanes) addCombustionReactions(symbol, COMPOUNDS[symbol].atoms, alkaneNames[carbonCount]);
+for (const [carbonCount, symbol] of alkenes) addCombustionReactions(symbol, COMPOUNDS[symbol].atoms, alkeneNames[carbonCount]);
+for (const [carbonCount, symbol] of alkynes) addCombustionReactions(symbol, COMPOUNDS[symbol].atoms, alkyneNames[carbonCount]);
+
+const alcoholNames = ["", "methanol", "ethanol", "1-propanol", "1-butanol", "1-pentanol", "1-hexanol", "1-heptanol", "1-octanol", "1-nonanol", "1-decanol", "1-undecanol", "1-dodecanol"];
+const aldehydeNames = ["", "methanal (formaldehyde)", "ethanal (acetaldehyde)", "propanal", "butanal", "pentanal", "hexanal", "heptanal", "octanal", "nonanal", "decanal", "undecanal", "dodecanal"];
+const carboxylicAcidNames = ["", "methanoic acid (formic acid)", "ethanoic acid (acetic acid)", "propanoic acid", "butanoic acid", "pentanoic acid", "hexanoic acid", "heptanoic acid", "octanoic acid", "nonanoic acid", "decanoic acid", "undecanoic acid", "dodecanoic acid"];
+const alcohols = new Map();
+const aldehydes = new Map();
+const carboxylicAcids = new Map();
+const secondaryAlcohols = new Map();
+const ketones = new Map();
+
+for (let carbonCount = 1; carbonCount <= 12; carbonCount += 1) {
+  const alcoholFormula = hydrocarbonFormula(carbonCount, 2 * carbonCount + 2) + "O";
+  const alcoholAtoms = formulaAtoms(carbonCount, 2 * carbonCount + 2, 1);
+  const alcoholPhase = carbonCount === 12 ? "solid" : "liquid";
+  addCompound(alcoholFormula, alcoholNames[carbonCount], alcoholPhase, alcoholAtoms, `${alcoholNames[carbonCount]} is modeled as a primary alcohol; isomers and reaction selectivity are simplified.`);
+  alcohols.set(carbonCount, alcoholFormula);
+
+  const aldehydeFormula = hydrocarbonFormula(carbonCount, 2 * carbonCount) + "O";
+  const aldehydeAtoms = formulaAtoms(carbonCount, 2 * carbonCount, 1);
+  const aldehydePhase = carbonCount === 1 ? "gas" : "liquid";
+  addCompound(aldehydeFormula, aldehydeNames[carbonCount], aldehydePhase, aldehydeAtoms, `${aldehydeNames[carbonCount]} is an aldehyde; detailed structure and exposure effects are not simulated.`);
+  aldehydes.set(carbonCount, aldehydeFormula);
+
+  const acidFormula = hydrocarbonFormula(carbonCount, 2 * carbonCount) + "O2";
+  const acidAtoms = formulaAtoms(carbonCount, 2 * carbonCount, 2);
+  const acidPhase = carbonCount <= 9 ? "liquid" : "solid";
+  addCompound(acidFormula, carboxylicAcidNames[carbonCount], acidPhase, acidAtoms, `${carboxylicAcidNames[carbonCount]} is a carboxylic acid; structural isomers and solution behavior are simplified.`);
+  carboxylicAcids.set(carbonCount, acidFormula);
+  addCombustionReactions(alcoholFormula, alcoholAtoms, alcoholNames[carbonCount]);
+  addCombustionReactions(aldehydeFormula, aldehydeAtoms, aldehydeNames[carbonCount]);
+  addCombustionReactions(acidFormula, acidAtoms, carboxylicAcidNames[carbonCount]);
+
+  if (carbonCount < 3) continue;
+  const secondarySymbol = `secondary-alcohol-C${carbonCount}`;
+  const secondaryName = `${carbonRoots[carbonCount]}an-${carbonCount === 3 ? "2" : "2"}-ol`;
+  const secondaryAtoms = formulaAtoms(carbonCount, 2 * carbonCount + 2, 1);
+  addCompound(secondarySymbol, secondaryName, alcoholPhase, secondaryAtoms, `${secondaryName} is a secondary alcohol; stereochemistry and mixture selectivity are simplified.`);
+  COMPOUNDS[secondarySymbol].formula = subscriptFormula(alcoholFormula);
+  secondaryAlcohols.set(carbonCount, secondarySymbol);
+
+  const ketoneSymbol = `ketone-C${carbonCount}`;
+  const ketoneName = carbonCount === 3 ? "propanone (acetone)" : `${carbonRoots[carbonCount]}an-2-one`;
+  const ketoneAtoms = formulaAtoms(carbonCount, 2 * carbonCount, 1);
+  addCompound(ketoneSymbol, ketoneName, "liquid", ketoneAtoms, `${ketoneName} is a ketone; structural isomers and exposure effects are not simulated.`);
+  COMPOUNDS[ketoneSymbol].formula = subscriptFormula(aldehydeFormula);
+  ketones.set(carbonCount, ketoneSymbol);
+  addCombustionReactions(secondarySymbol, secondaryAtoms, secondaryName);
+  addCombustionReactions(ketoneSymbol, ketoneAtoms, ketoneName);
+}
+
+for (let carbonCount = 1; carbonCount <= 12; carbonCount += 1) {
+  const alkane = alkanes.get(carbonCount);
+  const alcohol = alcohols.get(carbonCount);
+  const alkene = alkenes.get(carbonCount);
+  const aldehyde = aldehydes.get(carbonCount);
+  const acid = carboxylicAcids.get(carbonCount);
+  const fuelName = alkaneNames[carbonCount];
+
+  addGeneratedReaction(
+    `controlled-alkane-oxidation-${alkane}`,
+    { [alkane]: 2, O2: 1 },
+    { [alcohol]: 2 },
+    `Controlled partial oxidation can form ${alcoholNames[carbonCount]} from ${fuelName}; catalyst selectivity is simplified.`,
+    { needsSpark: true, conditions: "Controlled catalytic oxidation; selectivity simplified" },
+  );
+  addGeneratedReaction(
+    `alcohol-to-aldehyde-${alcohol}`,
+    { [alcohol]: 2, O2: 1 },
+    { [aldehyde]: 2, H2O: 2 },
+    `Oxidation of ${alcoholNames[carbonCount]} forms ${aldehydeNames[carbonCount]} and water.`,
+    { needsSpark: true, conditions: "Catalytic oxidation; pathway simplified" },
+  );
+  addGeneratedReaction(
+    `aldehyde-to-acid-${aldehyde}`,
+    { [aldehyde]: 2, O2: 1 },
+    { [acid]: 2 },
+    `Further oxidation of ${aldehydeNames[carbonCount]} forms ${carboxylicAcidNames[carbonCount]}.`,
+    { needsSpark: true, conditions: "Oxidation; conditions simplified" },
+  );
+  addGeneratedReaction(
+    `aldehyde-reduction-${aldehyde}`,
+    { [aldehyde]: 1, H2: 1 },
+    { [alcohol]: 1 },
+    `Hydrogenation of ${aldehydeNames[carbonCount]} forms ${alcoholNames[carbonCount]}; catalyst behavior is not modeled.`,
+    { needsSpark: true, conditions: "Catalytic hydrogenation; conditions simplified" },
+  );
+
+  if (carbonCount > 1) {
+    const alkeneSymbol = alkene;
+    const primaryAlcohol = alcohol;
+    const carbon = carbonCount;
+    addGeneratedReaction(
+      `alkene-primary-alcohol-${alkeneSymbol}`,
+      { [alkeneSymbol]: 1, H2O: 1 },
+      { [primaryAlcohol]: 1 },
+      `Hydroboration-oxidation of ${alkeneNames[carbonCount]} is represented by its net addition of water to form ${alcoholNames[carbonCount]}.`,
+      { needsSpark: true, conditions: "Hydroboration-oxidation; reagents not modeled" },
+    );
+    addGeneratedReaction(
+      `primary-alcohol-dehydration-${alcohol}`,
+      { [alcohol]: 1, H2SO4: 1 },
+      { [alkeneSymbol]: 1, H2O: 1, H2SO4: 1 },
+      `Dehydration of ${alcoholNames[carbonCount]} forms ${alkeneNames[carbonCount]} and water; heat and catalyst are simplified.`,
+      { needsSpark: true, conditions: "Heating with an acid catalyst; conditions simplified" },
+    );
+    addGeneratedReaction(
+      `alkene-hydrogenation-${alkeneSymbol}`,
+      { [alkeneSymbol]: 1, H2: 1 },
+      { [alkanes.get(carbonCount)]: 1 },
+      `Catalytic hydrogenation converts ${alkeneNames[carbonCount]} to ${alkaneNames[carbonCount]}.`,
+      { needsSpark: true, conditions: "Catalytic hydrogenation" },
+    );
+    addGeneratedReaction(
+      `fischer-tropsch-alkene-${carbonCount}`,
+      { CO: carbon, H2: 2 * carbon },
+      { [alkeneSymbol]: 1, H2O: carbon },
+      `A Fischer–Tropsch pathway can form ${alkeneNames[carbonCount]} and water from synthesis gas; the real process yields a product distribution.`,
+      { needsSpark: true, conditions: "Industrial catalyst, heat, and pressure; distribution simplified" },
+    );
+  }
+
+  if (carbonCount <= 7) {
+    const h2ForAlkane = 2 * carbonCount + 1;
+    addGeneratedReaction(
+      `fischer-tropsch-alkane-${carbonCount}`,
+      { CO: carbonCount, H2: h2ForAlkane },
+      { [alkane]: 1, H2O: carbonCount },
+      `A Fischer–Tropsch pathway can form ${alkaneNames[carbonCount]} and water from synthesis gas; the real process yields a product distribution.`,
+      { needsSpark: true, conditions: "Industrial catalyst, heat, and pressure; distribution simplified" },
+    );
+  }
+
+  if (carbonCount > 2) {
+    const secondary = secondaryAlcohols.get(carbonCount);
+    const ketone = ketones.get(carbonCount);
+    addGeneratedReaction(
+      `alkene-secondary-alcohol-${alkenes.get(carbonCount)}`,
+      { [alkenes.get(carbonCount)]: 1, H2O: 1, H2SO4: 1 },
+      { [secondary]: 1, H2SO4: 1 },
+      `Acid-catalyzed hydration of ${alkeneNames[carbonCount]} is represented by its common secondary-alcohol product.`,
+      { needsSpark: true, conditions: "Acid-catalyzed hydration; regioselectivity simplified" },
+    );
+    addGeneratedReaction(
+      `secondary-alcohol-dehydration-${secondary}`,
+      { [secondary]: 1, H2SO4: 1 },
+      { [alkenes.get(carbonCount)]: 1, H2O: 1, H2SO4: 1 },
+      `Dehydration of ${COMPOUNDS[secondary].name} forms ${alkeneNames[carbonCount]} and water; heat and catalyst are simplified.`,
+      { needsSpark: true, conditions: "Heating with an acid catalyst; conditions simplified" },
+    );
+    addGeneratedReaction(
+      `secondary-alcohol-oxidation-${secondary}`,
+      { [secondary]: 2, O2: 1 },
+      { [ketone]: 2, H2O: 2 },
+      `Oxidation of ${COMPOUNDS[secondary].name} forms ${COMPOUNDS[ketone].name} and water.`,
+      { needsSpark: true, conditions: "Catalytic oxidation; pathway simplified" },
+    );
+    addGeneratedReaction(
+      `ketone-reduction-${ketone}`,
+      { [ketone]: 1, H2: 1 },
+      { [secondary]: 1 },
+      `Hydrogenation of ${COMPOUNDS[ketone].name} forms ${COMPOUNDS[secondary].name}; catalyst behavior is not modeled.`,
+      { needsSpark: true, conditions: "Catalytic hydrogenation; conditions simplified" },
+    );
+    addGeneratedReaction(
+      `alkane-dehydrogenation-${alkanes.get(carbonCount)}`,
+      { [alkanes.get(carbonCount)]: 1 },
+      { [alkenes.get(carbonCount)]: 1, H2: 1 },
+      `Catalytic dehydrogenation of ${alkaneNames[carbonCount]} forms ${alkeneNames[carbonCount]} and hydrogen.`,
+      { needsSpark: true, conditions: "High-temperature catalytic dehydrogenation" },
+    );
+    if (alkynes.has(carbonCount)) {
+      addGeneratedReaction(
+        `alkene-dehydrogenation-${alkenes.get(carbonCount)}`,
+        { [alkenes.get(carbonCount)]: 1 },
+        { [alkynes.get(carbonCount)]: 1, H2: 1 },
+        `High-temperature dehydrogenation of ${alkeneNames[carbonCount]} forms ${alkyneNames[carbonCount]} and hydrogen.`,
+        { needsSpark: true, conditions: "High-temperature catalytic dehydrogenation" },
+      );
+    }
+  }
+}
+
+const esterAcidCounts = [1, 2, 3];
+const esterAlcoholCounts = [1, 2, 3];
+const esterAcidNames = { 1: "methanoate", 2: "ethanoate", 3: "propanoate" };
+const esterAlcoholNames = { 1: "methyl", 2: "ethyl", 3: "propyl" };
+for (const acidCount of esterAcidCounts) {
+  for (const alcoholCount of esterAlcoholCounts) {
+    const acid = carboxylicAcids.get(acidCount);
+    const alcohol = alcohols.get(alcoholCount);
+    const carbonCount = acidCount + alcoholCount;
+    const symbol = `ester-${alcoholCount}-${acidCount}`;
+    const name = `${esterAlcoholNames[alcoholCount]} ${esterAcidNames[acidCount]}`;
+    const formula = hydrocarbonFormula(carbonCount, 2 * carbonCount) + "O2";
+    addCompound(symbol, name, "liquid", formulaAtoms(carbonCount, 2 * carbonCount, 2), `${name} is an ester; isomers and equilibrium composition are simplified.`);
+    COMPOUNDS[symbol].formula = subscriptFormula(formula);
+    addGeneratedReaction(
+      `esterification-${symbol}`,
+      { [acid]: 1, [alcohol]: 1 },
+      { [symbol]: 1, H2O: 1 },
+      `Esterification of ${COMPOUNDS[acid].name} and ${COMPOUNDS[alcohol].name} forms ${name} and water; the equilibrium is simplified.`,
+      { needsSpark: true, conditions: "Acid catalyst and heating; equilibrium simplified" },
+    );
+  }
+}
+
+const thermallyDecomposingCarbonates = new Set(["Li1", "Mg2", "Ca2", "Sr2", "Ba2", "Zn2", "Fe2", "Mn2", "Co2", "Ni2", "Cd2", "Pb2"]);
+for (const carbonate of carbonateCations.filter((cation) => thermallyDecomposingCarbonates.has(`${cation.symbol}${cation.charge}`))) {
+  const divisor = greatestCommonDivisor(carbonate.charge, 2);
+  const metalCount = 2 / divisor;
+  const carbonateCount = carbonate.charge / divisor;
+  const symbol = `${carbonate.symbol}${metalCount === 1 ? "" : metalCount}${carbonateCount === 1 ? "CO3" : `(CO3)${carbonateCount}`}`;
+  const oxideSymbol = basicOxides.find((oxide) => oxide.cation.symbol === carbonate.symbol && oxide.cation.charge === carbonate.charge)?.symbol;
+  if (!oxideSymbol) continue;
+  addGeneratedReaction(
+    `thermal-decomposition-${symbol}`,
+    { [symbol]: 1 },
+    { [oxideSymbol]: 1, CO2: carbonateCount },
+    `Heating ${COMPOUNDS[symbol].name} can release carbon dioxide and leave ${COMPOUNDS[oxideSymbol].name}; the temperature threshold is not modeled.`,
+    { needsSpark: true, conditions: "Strong heating; decomposition temperature simplified" },
+  );
+}
+
+for (const cation of reactionCations.filter((item) => item.charge === 2 || item.charge === 3)) {
+  const divisor = greatestCommonDivisor(cation.charge, 2);
+  const metalCount = 2 / divisor;
+  const oxygenCount = cation.charge / divisor;
+  const oxideSymbol = `${cation.symbol}${metalCount === 1 ? "" : metalCount}O${oxygenCount === 1 ? "" : oxygenCount}`;
+  const hydroxide = hydroxideSymbol(cation);
+  if (!COMPOUNDS[oxideSymbol] || !COMPOUNDS[hydroxide]) continue;
+  addGeneratedReaction(
+    `thermal-decomposition-${hydroxide}`,
+    { [hydroxide]: metalCount },
+    { [oxideSymbol]: 1, H2O: oxygenCount },
+    `Heating ${COMPOUNDS[hydroxide].name} can form ${COMPOUNDS[oxideSymbol].name} and water; the temperature threshold is not modeled.`,
+    { needsSpark: true, conditions: "Heating; decomposition temperature simplified" },
+  );
 }
 
 export const SUPPORTED_ELEMENT_SYMBOLS = new Set(REACTIONS.flatMap((reaction) =>

@@ -28,7 +28,7 @@ test("the complete periodic table has unique, positioned elements", () => {
 });
 
 test("the expanded reaction guide contains unique, atom-balanced reaction recipes", () => {
-  assert.ok(REACTIONS.length >= 250, `Expected at least 250 recipes, received ${REACTIONS.length}`);
+  assert.ok(REACTIONS.length >= 1_000, `Expected at least 1,000 curated recipes, received ${REACTIONS.length}`);
   assert.equal(new Set(REACTIONS.map((reaction) => reaction.id)).size, REACTIONS.length);
   for (const reaction of REACTIONS) {
     const products = atomTotals(reaction.products);
@@ -77,6 +77,21 @@ test("common combustion, oxide, salt, and molecular reactions are included", () 
   assert.equal(findReaction(["H", "H"]).reaction.product, "H2");
   assert.deepEqual(findReaction(["H2", "Cl2"]).products, { HCl: 2 });
   assert.deepEqual(findReaction(["N2", "O2"]).products, { NO: 2 });
+});
+
+test("acid-carbonate reactions release an explicit gas product", () => {
+  const result = findReaction(["CaCO3", "HClaq", "HClaq"]);
+  assert.equal(result.status, "reaction");
+  assert.equal(result.products.CO2, 1);
+  assert.equal(result.products.CaCl2, 1);
+  assert.equal(result.products.H2O, 1);
+});
+
+test("larger hydrocarbon combustion keeps its molecular products explicit", () => {
+  const result = findReaction(["C2H6", "C2H6", ...Array(7).fill("O2")]);
+  assert.equal(result.status, "reaction");
+  assert.equal(result.products.CO2, 4);
+  assert.equal(result.products.H2O, 6);
 });
 
 test("broader transition, lanthanide, actinide, and noble-gas chemistry is modeled", () => {

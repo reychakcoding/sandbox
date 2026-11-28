@@ -83,6 +83,21 @@ test("multi-product reactions preserve all atom-pixels across molecular reactant
   assert.deepEqual(world.atomInventory(), inventory);
 });
 
+test("acid-carbonate reactions leave their carbon-dioxide byproduct as gas", () => {
+  const world = new SandSimulation(40, 24);
+  for (const symbol of ["CaCO3", "HClaq", "HClaq"]) {
+    assert.ok(world.paintMolecule(symbol, 10, 10) > 0, `${symbol} should be paintable`);
+  }
+  const inventory = world.atomInventory();
+  const events = world.step({ roomPhysics: false, autoReact: true });
+
+  assert.ok(events.some((event) => event.status === "reaction" && event.products.CO2 === 1));
+  assert.equal(world.count(), 9);
+  assert.equal(world.cells.filter((id) => id === world.idFor("CO2")).length, 3);
+  assert.equal(MATERIAL_BY_SYMBOL.get("CO2").phase, "gas");
+  assert.deepEqual(world.atomInventory(), inventory);
+});
+
 test("single-species decomposition preserves atom-pixels and elemental inventory", () => {
   const world = new SandSimulation(24, 20);
   assert.equal(world.paintMolecule("H2O2", 10, 8), 4);
