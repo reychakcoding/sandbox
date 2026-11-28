@@ -1,6 +1,6 @@
 # Elemental — Chemistry Sandbox
 
-A dependency-free, browser-based falling-pixel sandbox for exploring the periodic table and a curated collection of atom-balanced reactions.
+A dependency-free, browser-based falling-pixel sandbox inspired by Sandspiel, for exploring the periodic table and curated atom-balanced reactions.
 
 ## Run it
 
