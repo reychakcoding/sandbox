@@ -99,8 +99,8 @@ function updateCount() {
   const count = world.count();
   if (count === cachedCount) return;
   cachedCount = count;
-  atomCount.textContent = `${count} ${count === 1 ? "pixel" : "pixels"}`;
-  materialCount.textContent = `${count.toLocaleString()} pixels`;
+  atomCount.textContent = `${count} ${count === 1 ? "atom-pixel" : "atom-pixels"}`;
+  materialCount.textContent = `${count.toLocaleString()} atom-pixels`;
   emptyState.hidden = count > 0;
 }
 
@@ -249,7 +249,7 @@ function describeProducts(products) {
 function showReaction(event) {
   const products = describeProducts(event.products);
   const descriptions = Object.keys(event.products).map((symbol) => COMPOUNDS[symbol].description);
-  const effect = event.reaction.effect === "blast" ? " A stylized shockwave clears nearby pixels; its radius is for gameplay only." : "";
+  const effect = event.reaction.effect === "blast" ? " A stylized shockwave is visual only; all atom-pixels are preserved." : "";
   setJournal("reaction", event.reaction.equation, `Forms ${products}. ${event.reaction.explanation} ${descriptions[0] || ""}${effect}`, "REACTION");
   if (event.reaction.effect === "blast") {
     explosionOverlay.classList.remove("is-active");

@@ -49,7 +49,7 @@
             <button class="tool-button mobile-table-button" id="mobile-table-button" aria-label="Open periodic table">☷ <span>Elements</span></button>
             <div class="lab-title">
               <span class="eyebrow">THE PLAYGROUND</span>
-              <strong>Sandbox <span class="atom-count" id="atom-count">0 pieces</span></strong>
+              <strong>Sandbox <span class="atom-count" id="atom-count">0 atom-pixels</span></strong>
             </div>
             <div class="toolbar-actions">
               <button class="tool-button reset-button" id="reset-button"><span aria-hidden="true">↻</span> Reset</button>
@@ -81,7 +81,7 @@
             </div>
             <label class="brush-control" for="brush-size"><span>Brush</span><input id="brush-size" type="range" min="1" max="6" value="2"><output id="brush-value">2</output></label>
             <button class="tool-button eraser-button" id="eraser-toggle" aria-pressed="false">⌫ <span>Erase</span></button>
-            <span class="particle-count" id="material-count">0 pixels</span>
+            <span class="particle-count" id="material-count">0 atom-pixels</span>
           </div>
 
           <div class="sandbox" id="sandbox" aria-label="Drop elements here to explore reactions">
@@ -94,7 +94,7 @@
                 <span class="orbit-plus">+</span>
               </div>
               <h2>Start with an element</h2>
-              <p>Choose an element, then paint a few pixels.<br>Combine materials and watch what forms.</p>
+              <p>Choose an element, then paint a few atom-pixels.<br>Combine materials and watch what forms.</p>
             </div>
             <div class="sandbox-label" id="environment-state"><span class="live-dot"></span> STILL SANDBOX</div>
             <div class="material-tooltip" id="material-tooltip" role="status" hidden></div>
@@ -127,9 +127,9 @@
           <button class="icon-button dialog-close" aria-label="Close">×</button>
           <span class="eyebrow">WELCOME TO THE LAB</span>
           <h2>Curiosity, meet chemistry.</h2>
-          <p>Choose any of the 118 elements and drag across the canvas to paint it as tiny material pixels. The selected material appears in the toolbar; hover pixels to identify them. Gray periodic-table entries remain paintable but have no reaction rule yet.</p>
+          <p>Choose any of the 118 elements and drag across the canvas to add atom-pixels. Compounds occupy one pixel per atom and move as a group; hover to identify a product. Gray periodic-table entries remain paintable but have no reaction rule yet.</p>
           <p><strong>Room temperature</strong> adds approximate granular motion: solids fall, liquids flow, and gases rise and diffuse. <strong>Auto reactions</strong> toggles whether curated reactions run on contact or wait for ignition where required. The brush slider changes paint size; Erase and right-click remove pixels.</p>
-          <p class="dialog-note">This is an educational, stylized model, not a molecular or hazard simulator. Reaction data is curated and atom-balanced, but the game simplifies conditions, reaction rates, density, and blast effects. Blast radii are visual gameplay effects, not real-world measurements. For example, barium and potassium do not explode just by touching.</p>
+          <p class="dialog-note">This is an educational, stylized model, not a molecular or hazard simulator. Reaction data is curated and atom-balanced, and reactions preserve every atom-pixel. The game simplifies conditions, reaction rates, density, and blast effects; shockwaves are visual only and never remove particles. For example, barium and potassium do not explode just by touching.</p>
           <button class="tool-button dialog-done">Got it</button>
         </form>
       </dialog>
