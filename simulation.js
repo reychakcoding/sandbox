@@ -1,4 +1,4 @@
-import { COMPOUNDS, ELEMENTS, REACTIONS, findReaction } from "./chemistry.js";
+import { COMPOUNDS, ELEMENTS, REACTIONS, SINGLE_SPECIES_REACTANTS, findReaction } from "./chemistry.js";
 
 const CATEGORY_COLORS = {
   alkali: "#e89b56",
@@ -66,6 +66,14 @@ const MATERIAL_BY_ID = new Array(MATERIALS.length + 1);
 for (const material of MATERIAL_BY_SYMBOL.values()) MATERIAL_BY_ID[material.id] = material;
 
 const REACTIVE_SYMBOLS = new Set(REACTIONS.flatMap((reaction) => Object.keys(reaction.ingredients)));
+const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((element) => element.symbol));
+
+function atomSymbolsFor(symbol) {
+  if (ELEMENT_SYMBOLS.has(symbol)) return [symbol];
+  const atoms = COMPOUNDS[symbol]?.atoms;
+  if (!atoms) throw new Error(`Missing atom composition for ${symbol}`);
+  return Object.entries(atoms).flatMap(([atom, count]) => Array(count).fill(atom));
+}
 
 function parseHex(color) {
   const value = Number.parseInt(color.slice(1), 16);
@@ -79,30 +87,68 @@ export class SandSimulation {
     this.width = Math.max(8, Math.floor(width));
     this.height = Math.max(8, Math.floor(height));
     this.cells = new Uint16Array(this.width * this.height);
+    this.atomTypes = new Uint16Array(this.width * this.height);
+    this.moleculeIds = new Uint32Array(this.width * this.height);
+    this.nextMoleculeId = 1;
     this.tick = 0;
     this.effects = [];
     this.noticeTimes = new Map();
   }
 
   resize(width, height) {
-    const nextWidth = Math.max(8, Math.floor(width));
-    const nextHeight = Math.max(8, Math.floor(height));
+    let nextWidth = Math.max(8, Math.floor(width));
+    let nextHeight = Math.max(8, Math.floor(height));
     if (nextWidth === this.width && nextHeight === this.height) return;
+    const occupied = this.count();
+    if (occupied > nextWidth * nextHeight) {
+      const scale = Math.sqrt(occupied / (nextWidth * nextHeight));
+      nextWidth = Math.ceil(nextWidth * scale);
+      nextHeight = Math.ceil(nextHeight * scale);
+    }
     const next = new Uint16Array(nextWidth * nextHeight);
-    const copyWidth = Math.min(nextWidth, this.width);
-    const copyHeight = Math.min(nextHeight, this.height);
-    for (let y = 0; y < copyHeight; y += 1) {
-      next.set(this.cells.subarray(y * this.width, y * this.width + copyWidth), y * nextWidth);
+    const nextAtomTypes = new Uint16Array(nextWidth * nextHeight);
+    const nextMoleculeIds = new Uint32Array(nextWidth * nextHeight);
+    const overflow = [];
+    for (let source = 0; source < this.cells.length; source += 1) {
+      if (!this.cells[source]) continue;
+      const x = source % this.width;
+      const y = Math.floor(source / this.width);
+      if (x >= nextWidth || y >= nextHeight) {
+        overflow.push(source);
+        continue;
+      }
+      const target = y * nextWidth + x;
+      next[target] = this.cells[source];
+      nextAtomTypes[target] = this.atomTypes[source];
+      nextMoleculeIds[target] = this.moleculeIds[source];
+    }
+    let emptyCell = 0;
+    for (const source of overflow) {
+      while (next[emptyCell] !== 0) emptyCell += 1;
+      next[emptyCell] = this.cells[source];
+      nextAtomTypes[emptyCell] = this.atomTypes[source];
+      nextMoleculeIds[emptyCell] = this.moleculeIds[source];
     }
     this.width = nextWidth;
     this.height = nextHeight;
     this.cells = next;
+    this.atomTypes = nextAtomTypes;
+    this.moleculeIds = nextMoleculeIds;
   }
 
   clear() {
     this.cells.fill(0);
+    this.atomTypes.fill(0);
+    this.moleculeIds.fill(0);
     this.effects = [];
     this.noticeTimes.clear();
+  }
+
+  createMoleculeId() {
+    const id = this.nextMoleculeId;
+    this.nextMoleculeId += 1;
+    if (this.nextMoleculeId > 0xffffffff) this.nextMoleculeId = 1;
+    return id;
   }
 
   idFor(symbol) {
@@ -115,11 +161,23 @@ export class SandSimulation {
   }
 
   paint(x, y, materialId, radius = 2, erase = false) {
+    const material = MATERIAL_BY_ID[materialId];
+    if (!erase && !material) throw new Error(`Unknown material id: ${materialId}`);
     let placed = 0;
     const minX = Math.max(0, x - radius);
     const maxX = Math.min(this.width - 1, x + radius);
     const minY = Math.max(0, y - radius);
     const maxY = Math.min(this.height - 1, y + radius);
+    const affectedMolecules = new Set();
+    if (erase) {
+      for (let row = minY; row <= maxY; row += 1) {
+        for (let column = minX; column <= maxX; column += 1) {
+          const index = row * this.width + column;
+          if (this.cells[index]) affectedMolecules.add(this.moleculeIds[index]);
+        }
+      }
+      for (const moleculeId of affectedMolecules) this.breakMolecule(moleculeId);
+    }
     for (let row = minY; row <= maxY; row += 1) {
       for (let column = minX; column <= maxX; column += 1) {
         const dx = column - x;
@@ -129,13 +187,57 @@ export class SandSimulation {
         if (erase) {
           if (this.cells[index]) placed += 1;
           this.cells[index] = 0;
+          this.atomTypes[index] = 0;
+          this.moleculeIds[index] = 0;
         } else if (this.cells[index] === 0) {
-          this.cells[index] = materialId;
-          placed += 1;
+          if (material.element) {
+            this.cells[index] = materialId;
+            this.atomTypes[index] = materialId;
+            this.moleculeIds[index] = this.createMoleculeId();
+            placed += 1;
+          } else {
+            placed += this.paintMolecule(material.symbol, column, row);
+          }
         }
       }
     }
     return placed;
+  }
+
+  paintMolecule(symbol, x, y) {
+    const material = MATERIAL_BY_SYMBOL.get(symbol);
+    if (!material || material.element) throw new Error(`Unknown compound: ${symbol}`);
+    const atoms = atomSymbolsFor(symbol);
+    const candidates = [];
+    for (let radius = 0; radius <= 5; radius += 1) {
+      for (let row = Math.max(0, y - radius); row <= Math.min(this.height - 1, y + radius); row += 1) {
+        for (let column = Math.max(0, x - radius); column <= Math.min(this.width - 1, x + radius); column += 1) {
+          if (Math.max(Math.abs(column - x), Math.abs(row - y)) !== radius) continue;
+          const index = row * this.width + column;
+          if (this.cells[index] === 0) candidates.push(index);
+        }
+      }
+      if (candidates.length >= atoms.length) break;
+    }
+    if (candidates.length < atoms.length) return 0;
+    const moleculeId = this.createMoleculeId();
+    for (let index = 0; index < atoms.length; index += 1) {
+      const cell = candidates[index];
+      this.cells[cell] = material.id;
+      this.atomTypes[cell] = this.idFor(atoms[index]);
+      this.moleculeIds[cell] = moleculeId;
+    }
+    return atoms.length;
+  }
+
+  breakMolecule(moleculeId) {
+    if (!moleculeId) return;
+    for (let index = 0; index < this.cells.length; index += 1) {
+      if (this.moleculeIds[index] !== moleculeId) continue;
+      const atomId = this.atomTypes[index];
+      this.cells[index] = atomId;
+      this.moleculeIds[index] = this.createMoleculeId();
+    }
   }
 
   count() {
@@ -144,12 +246,37 @@ export class SandSimulation {
     return count;
   }
 
+  atomInventory() {
+    const counts = {};
+    for (const atomId of this.atomTypes) {
+      if (!atomId) continue;
+      const symbol = MATERIAL_BY_ID[atomId].symbol;
+      counts[symbol] = (counts[symbol] || 0) + 1;
+    }
+    return Object.fromEntries(Object.entries(counts).sort(([first], [second]) => first.localeCompare(second)));
+  }
+
+  moleculeGroups() {
+    const groups = new Map();
+    for (let index = 0; index < this.cells.length; index += 1) {
+      if (!this.cells[index]) continue;
+      const id = this.moleculeIds[index];
+      let group = groups.get(id);
+      if (!group) {
+        group = { id, symbol: MATERIAL_BY_ID[this.cells[index]].symbol, cells: [] };
+        groups.set(id, group);
+      }
+      group.cells.push(index);
+    }
+    return groups;
+  }
+
   neighbors(x, y, radius = 3) {
     const result = [];
     for (let row = Math.max(0, y - radius); row <= Math.min(this.height - 1, y + radius); row += 1) {
       for (let column = Math.max(0, x - radius); column <= Math.min(this.width - 1, x + radius); column += 1) {
         const id = this.cells[row * this.width + column];
-        if (id) result.push({ x: column, y: row, id, material: MATERIAL_BY_ID[id] });
+        if (id) result.push({ x: column, y: row, id, moleculeId: this.moleculeIds[row * this.width + column], material: MATERIAL_BY_ID[id] });
       }
     }
     return result;
@@ -169,6 +296,8 @@ export class SandSimulation {
   updateMotion() {
     const moved = new Uint8Array(this.cells.length);
     const { width, height, cells } = this;
+    const groups = this.moleculeGroups();
+    const processed = new Set();
     const offset = this.tick % 2;
     for (let y = height - 1; y >= 0; y -= 1) {
       const start = (y + offset) % 2 ? width - 1 : 0;
@@ -178,11 +307,57 @@ export class SandSimulation {
         const index = y * width + x;
         const id = cells[index];
         if (!id || moved[index]) continue;
+        const moleculeId = this.moleculeIds[index];
+        if (processed.has(moleculeId)) continue;
+        processed.add(moleculeId);
         const material = MATERIAL_BY_ID[id];
-        if (material.phase === "solid") this.moveSolid(x, y, id, material, moved);
+        const group = groups.get(moleculeId);
+        if (group.cells.length > 1) this.moveMolecule(group, material, moved);
+        else if (material.phase === "solid") this.moveSolid(x, y, id, material, moved);
         else if (material.phase === "liquid") this.moveLiquid(x, y, id, material, moved);
         else if (material.phase === "gas") this.moveGas(x, y, id, material, moved);
       }
+    }
+  }
+
+  moveMolecule(group, material, moved) {
+    const directions = Math.random() < 0.5 ? [-1, 1] : [1, -1];
+    const candidates = [];
+    if (material.phase === "solid") {
+      candidates.push([0, 1], [directions[0], 1], [directions[1], 1]);
+    } else if (material.phase === "liquid") {
+      candidates.push([0, 1], [directions[0], 1], [directions[1], 1]);
+      if (Math.random() <= 0.76) {
+        const spread = 1 + Math.floor(Math.random() * 3);
+        candidates.push([directions[0] * spread, 0], [directions[1] * spread, 0]);
+      }
+    } else if (material.phase === "gas") {
+      candidates.push([0, -1], [directions[0], -1], [directions[1], -1], [directions[0], 0], [directions[1], 0]);
+    }
+
+    for (const [dx, dy] of candidates) {
+      const destinations = group.cells.map((source) => {
+        const x = source % this.width + dx;
+        const y = Math.floor(source / this.width) + dy;
+        return x < 0 || x >= this.width || y < 0 || y >= this.height ? -1 : y * this.width + x;
+      });
+      if (destinations.some((target) => target < 0 || (this.cells[target] !== 0 && this.moleculeIds[target] !== group.id))) continue;
+      const atomIds = group.cells.map((source) => this.atomTypes[source]);
+      for (const source of group.cells) {
+        this.cells[source] = 0;
+        this.atomTypes[source] = 0;
+        this.moleculeIds[source] = 0;
+        moved[source] = 1;
+      }
+      for (let index = 0; index < destinations.length; index += 1) {
+        const target = destinations[index];
+        this.cells[target] = MATERIAL_BY_SYMBOL.get(group.symbol).id;
+        this.atomTypes[target] = atomIds[index];
+        this.moleculeIds[target] = group.id;
+        moved[target] = 1;
+      }
+      group.cells = destinations;
+      return;
     }
   }
 
@@ -229,7 +404,11 @@ export class SandSimulation {
     if (targetId === id || moved[target]) return false;
     if (targetId === 0) {
       this.cells[target] = id;
+      this.atomTypes[target] = this.atomTypes[source];
+      this.moleculeIds[target] = this.moleculeIds[source];
       this.cells[source] = 0;
+      this.atomTypes[source] = 0;
+      this.moleculeIds[source] = 0;
       moved[target] = 1;
       moved[source] = 1;
       return true;
@@ -243,8 +422,14 @@ export class SandSimulation {
     const mayDisplaceGasUpward = other.phase === "gas" && material.phase === "gas" && material.density > other.density;
     if (!(mayDisplaceGas || mayDisplaceLiquid || mayDisplaceDenseLiquid || mayFloatAboveLiquid || mayDisplaceGasUpward)) return false;
 
+    const targetAtomId = this.atomTypes[target];
+    const targetMoleculeId = this.moleculeIds[target];
     this.cells[target] = id;
+    this.atomTypes[target] = this.atomTypes[source];
+    this.moleculeIds[target] = this.moleculeIds[source];
     this.cells[source] = targetId;
+    this.atomTypes[source] = targetAtomId;
+    this.moleculeIds[source] = targetMoleculeId;
     moved[target] = 1;
     moved[source] = 1;
     return true;
@@ -255,6 +440,7 @@ export class SandSimulation {
     const maximumEvents = 8;
     const stride = this.tick % 2 ? 1 : -1;
     let sparkAvailable = sparkEnabled;
+    const groups = this.moleculeGroups();
     for (let y = 0; y < this.height && events.length < maximumEvents; y += 1) {
       const from = stride > 0 ? 0 : this.width - 1;
       const to = stride > 0 ? this.width : -1;
@@ -266,8 +452,16 @@ export class SandSimulation {
         if (!REACTIVE_SYMBOLS.has(centerMaterial.symbol)) continue;
         const nearby = this.neighbors(x, y, 3);
         if (nearby.length < 2) continue;
-        const symbols = nearby.map((cell) => cell.material.symbol);
-        if (new Set(symbols).size < 2) continue;
+        const nearbyIds = new Set(nearby.map((cell) => cell.moleculeId));
+        const nearbyGroups = [...nearbyIds]
+          .map((id) => groups.get(id))
+          .filter((group) => group && group.cells.every((cell) => {
+            const cellX = cell % this.width;
+            const cellY = Math.floor(cell / this.width);
+            return Math.abs(cellX - x) <= 3 && Math.abs(cellY - y) <= 3;
+          }));
+        const symbols = nearbyGroups.map((group) => group.symbol);
+        if (new Set(symbols).size < 2 && !symbols.some((symbol) => SINGLE_SPECIES_REACTANTS.has(symbol))) continue;
         const result = findReaction(symbols, { autoReact, sparkEnabled: sparkAvailable });
         if (result.status === "needs-energy") {
           const noticeKey = `${result.reaction.id}:${Math.floor(x / 8)}:${Math.floor(y / 8)}`;
@@ -283,51 +477,61 @@ export class SandSimulation {
           counts[symbol] = (counts[symbol] || 0) + 1;
           return counts;
         }, {});
-        const selected = [];
-        for (const cell of nearby) {
-          const remaining = consume[cell.material.symbol] || 0;
+        const selectedGroups = [];
+        for (const group of nearbyGroups) {
+          const remaining = consume[group.symbol] || 0;
           if (remaining > 0) {
-            consume[cell.material.symbol] = remaining - 1;
-            selected.push(cell);
+            consume[group.symbol] = remaining - 1;
+            selectedGroups.push(group);
           }
         }
-        if (Object.values(consume).some((count) => count > 0)) continue;
+        if (selectedGroups.length !== result.selected.length || Object.values(consume).some((count) => count > 0)) continue;
 
-        const center = selected.reduce((point, cell) => ({ x: point.x + cell.x, y: point.y + cell.y }), { x: 0, y: 0 });
-        center.x = Math.round(center.x / selected.length);
-        center.y = Math.round(center.y / selected.length);
-        for (const cell of selected) this.cells[cell.y * this.width + cell.x] = 0;
-
-        const productIds = [];
+        const selectedCells = selectedGroups.flatMap((group) => group.cells).sort((first, second) => first - second);
+        const reactantAtoms = {};
+        for (const cell of selectedCells) {
+          const symbol = MATERIAL_BY_ID[this.atomTypes[cell]].symbol;
+          reactantAtoms[symbol] = (reactantAtoms[symbol] || 0) + 1;
+        }
+        const products = [];
+        const productAtoms = {};
         for (const [symbol, count] of Object.entries(result.products)) {
           const productId = this.idFor(symbol);
-          for (let index = 0; index < count; index += 1) productIds.push(productId);
-        }
-        const productSpots = selected.slice(0, Math.min(selected.length, productIds.length));
-        for (let index = 0; index < productSpots.length; index += 1) {
-          const spot = productSpots[index];
-          this.cells[spot.y * this.width + spot.x] = productIds[index];
-        }
-        for (let index = productSpots.length; index < productIds.length; index += 1) {
-          let spot = null;
-          for (let radius = 1; radius <= 8 && !spot; radius += 1) {
-            for (let row = Math.max(0, center.y - radius); row <= Math.min(this.height - 1, center.y + radius) && !spot; row += 1) {
-              for (let column = Math.max(0, center.x - radius); column <= Math.min(this.width - 1, center.x + radius); column += 1) {
-                if (Math.max(Math.abs(column - center.x), Math.abs(row - center.y)) !== radius) continue;
-                if (this.cells[row * this.width + column] === 0) {
-                  spot = { x: column, y: row };
-                  break;
-                }
-              }
-            }
+          if (!productId) throw new Error(`Unknown reaction product: ${symbol}`);
+          const atoms = atomSymbolsFor(symbol);
+          for (let index = 0; index < count; index += 1) {
+            products.push({ symbol, materialId: productId, atoms });
+            for (const atom of atoms) productAtoms[atom] = (productAtoms[atom] || 0) + 1;
           }
-          if (!spot) break;
-          this.cells[spot.y * this.width + spot.x] = productIds[index];
-          productSpots.push(spot);
+        }
+        const sortCounts = (counts) => Object.fromEntries(Object.entries(counts).sort(([first], [second]) => first.localeCompare(second)));
+        if (products.reduce((total, product) => total + product.atoms.length, 0) !== selectedCells.length
+          || JSON.stringify(sortCounts(reactantAtoms)) !== JSON.stringify(sortCounts(productAtoms))) {
+          throw new Error(`Reaction ${result.reaction.id} does not conserve its atom pixels`);
+        }
+        const center = selectedCells.reduce((point, cell) => ({
+          x: point.x + cell % this.width,
+          y: point.y + Math.floor(cell / this.width),
+        }), { x: 0, y: 0 });
+        center.x = Math.round(center.x / selectedCells.length);
+        center.y = Math.round(center.y / selectedCells.length);
+
+        for (const group of selectedGroups) groups.delete(group.id);
+        let nextCell = 0;
+        for (const product of products) {
+          const moleculeId = this.createMoleculeId();
+          const productCells = [];
+          for (const atom of product.atoms) {
+            const cell = selectedCells[nextCell++];
+            this.cells[cell] = product.materialId;
+            this.atomTypes[cell] = this.idFor(atom);
+            this.moleculeIds[cell] = moleculeId;
+            productCells.push(cell);
+          }
+          groups.set(moleculeId, { id: moleculeId, symbol: product.symbol, cells: productCells });
         }
         if (result.reaction.effect === "blast") {
           this.effects.push({ x: center.x, y: center.y, radius: result.reaction.blastRadius, life: 9, type: "blast" });
-          this.destroyAround(center.x, center.y, result.reaction.blastRadius, new Set(productSpots.map((cell) => cell.y * this.width + cell.x)));
         } else if (result.reaction.effect === "flash") {
           this.effects.push({ x: center.x, y: center.y, radius: 3, life: 6, type: "flash" });
         }
@@ -336,19 +540,6 @@ export class SandSimulation {
       }
     }
     return events;
-  }
-
-  destroyAround(x, y, radius, protectedCells) {
-    for (let offsetY = -radius; offsetY <= radius; offsetY += 1) {
-      for (let offsetX = -radius; offsetX <= radius; offsetX += 1) {
-        if (offsetX * offsetX + offsetY * offsetY > radius * radius) continue;
-        const column = x + offsetX;
-        const row = y + offsetY;
-        if (column < 0 || row < 0 || column >= this.width || row >= this.height) continue;
-        const index = row * this.width + column;
-        if (!protectedCells.has(index)) this.cells[index] = 0;
-      }
-    }
   }
 
   imageData() {

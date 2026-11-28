@@ -9,6 +9,9 @@ const emptyState = document.querySelector("#empty-state");
 const drawer = document.querySelector("#element-drawer");
 const drawerToggle = document.querySelector("#drawer-toggle");
 const drawerScrim = document.querySelector("#drawer-scrim");
+const themeToggle = document.querySelector("#theme-toggle");
+const themeColor = document.querySelector('meta[name="theme-color"]');
+const modeledElementCount = document.querySelector("#modeled-element-count");
 const physicsToggle = document.querySelector("#physics-toggle");
 const autoToggle = document.querySelector("#auto-toggle");
 const ignitionToggle = document.querySelector("#ignition-toggle");
@@ -42,6 +45,17 @@ let lastSimTime = 0;
 let lastRenderTime = 0;
 let journalKey = "";
 let cachedCount = -1;
+
+function updateTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeToggle.setAttribute("aria-checked", String(dark));
+  themeToggle.setAttribute("aria-label", dark ? "Light mode" : "Dark mode");
+  themeToggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  themeToggle.querySelector(".theme-icon").textContent = dark ? "☀" : "☾";
+  themeColor.content = dark ? "#111b19" : "#f2f5f2";
+}
+
+modeledElementCount.textContent = SUPPORTED_ELEMENT_SYMBOLS.size;
 
 function addSeriesLabel(text, row) {
   const label = document.createElement("div");
@@ -99,8 +113,8 @@ function updateCount() {
   const count = world.count();
   if (count === cachedCount) return;
   cachedCount = count;
-  atomCount.textContent = `${count} ${count === 1 ? "pixel" : "pixels"}`;
-  materialCount.textContent = `${count.toLocaleString()} pixels`;
+  atomCount.textContent = `${count} ${count === 1 ? "atom-pixel" : "atom-pixels"}`;
+  materialCount.textContent = `${count.toLocaleString()} atom-pixels`;
   emptyState.hidden = count > 0;
 }
 
@@ -249,7 +263,7 @@ function describeProducts(products) {
 function showReaction(event) {
   const products = describeProducts(event.products);
   const descriptions = Object.keys(event.products).map((symbol) => COMPOUNDS[symbol].description);
-  const effect = event.reaction.effect === "blast" ? " A stylized shockwave clears nearby pixels; its radius is for gameplay only." : "";
+  const effect = event.reaction.effect === "blast" ? " A stylized shockwave is visual only; all atom-pixels are preserved." : "";
   setJournal("reaction", event.reaction.equation, `Forms ${products}. ${event.reaction.explanation} ${descriptions[0] || ""}${effect}`, "REACTION");
   if (event.reaction.effect === "blast") {
     explosionOverlay.classList.remove("is-active");
@@ -367,6 +381,9 @@ drawerToggle.addEventListener("click", () => setDrawerOpen(drawer.classList.cont
 document.querySelector("#mobile-table-button").addEventListener("click", () => setDrawerOpen(true));
 drawerScrim.addEventListener("click", () => setDrawerOpen(false));
 document.querySelector("#help-button").addEventListener("click", () => helpDialog.showModal());
+themeToggle.addEventListener("click", () => {
+  updateTheme(themeToggle.getAttribute("aria-checked") !== "true");
+});
 helpDialog.addEventListener("click", (event) => {
   if (event.target === helpDialog) helpDialog.close();
 });
@@ -374,6 +391,7 @@ window.addEventListener("resize", resizeWorld);
 window.addEventListener("orientationchange", resizeWorld);
 
 selectMaterial(selectedSymbol);
+updateTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
 renderReactionGuide();
 updateModes();
 updateEnvironmentLabel();
