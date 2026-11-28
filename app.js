@@ -256,15 +256,32 @@ function updateEnvironmentLabel() {
 function describeProducts(products) {
   return Object.entries(products).map(([symbol, count]) => {
     const compound = COMPOUNDS[symbol];
-    return `${count > 1 ? `${count} ` : ""}${compound.name} (${compound.formula})`;
+    const element = ELEMENTS.find((item) => item.symbol === symbol);
+    const name = compound?.name || element?.name || symbol;
+    const formula = compound?.formula || element?.symbol || symbol;
+    return `${count > 1 ? `${count} ` : ""}${name} (${formula})`;
   }).join(" + ");
+}
+
+function describeProduct(symbol) {
+  const compound = COMPOUNDS[symbol];
+  if (compound?.description) return compound.description;
+  const element = ELEMENTS.find((item) => item.symbol === symbol);
+  return element ? `${element.name} is an elemental product.` : "";
 }
 
 function showReaction(event) {
   const products = describeProducts(event.products);
-  const descriptions = Object.keys(event.products).map((symbol) => COMPOUNDS[symbol].description);
+  const descriptions = Object.keys(event.products).map(describeProduct).filter(Boolean);
+  const gaseousProducts = Object.keys(event.products)
+    .filter((symbol) => COMPOUNDS[symbol]?.phase === "gas")
+    .map((symbol) => `${COMPOUNDS[symbol].name} (${COMPOUNDS[symbol].formula})`);
+  const gasNote = gaseousProducts.length
+    ? ` Gas released: ${gaseousProducts.join(", ")}${roomPhysics ? " rises and diffuses in room-temperature mode." : " will rise when room-temperature motion is enabled."}`
+    : "";
+  const conditions = event.reaction.conditions ? ` Conditions: ${event.reaction.conditions}.` : "";
   const effect = event.reaction.effect === "blast" ? " A stylized shockwave is visual only; all atom-pixels are preserved." : "";
-  setJournal("reaction", event.reaction.equation, `Forms ${products}. ${event.reaction.explanation} ${descriptions[0] || ""}${effect}`, "REACTION");
+  setJournal("reaction", event.reaction.equation, `Forms ${products}.${gasNote} ${event.reaction.explanation} ${descriptions.join(" ")}${conditions}${effect}`, "REACTION");
   if (event.reaction.effect === "blast") {
     explosionOverlay.classList.remove("is-active");
     void explosionOverlay.offsetWidth;
@@ -328,9 +345,9 @@ function renderReactionGuide() {
     const entry = document.createElement("article");
     entry.className = "guide-reaction";
     const products = describeProducts(reaction.products);
-    const conditions = reaction.effect === "blast" ? "Stylized blast · simplified conditions"
+    const conditions = reaction.conditions || (reaction.effect === "blast" ? "Stylized blast · simplified conditions"
       : reaction.needsSpark ? "Ignition energy in spark mode"
-        : "No spark in this model";
+        : "No spark in this model");
     const equation = document.createElement("span");
     equation.className = "guide-equation";
     equation.textContent = reaction.equation;
@@ -341,7 +358,7 @@ function renderReactionGuide() {
     condition.className = `guide-condition${reaction.needsSpark ? " needs-spark" : ""}`;
     condition.textContent = condition.title = conditions;
     entry.append(equation, product, condition);
-    entry.title = `${Object.keys(reaction.products).map((symbol) => COMPOUNDS[symbol].description).join(" ")} ${reaction.explanation}`;
+    entry.title = `${Object.keys(reaction.products).map(describeProduct).filter(Boolean).join(" ")} ${reaction.explanation}`;
     fragment.append(entry);
   }
   list.replaceChildren(fragment);
