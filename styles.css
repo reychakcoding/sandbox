@@ -8,7 +8,7 @@
   --panel-raised: #f5f8f5;
   --line: rgba(26, 62, 67, 0.13);
   --mint: #178665;
-  font-family: Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Funnel Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -28,6 +28,9 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #78b9a2; outlin
 .icon-button { border: 1px solid var(--line); background: #fff; color: var(--muted); display: grid; place-items: center; border-radius: 9px; cursor: pointer; transition: background .16s, color .16s, border-color .16s; }
 .icon-button:hover { background: var(--panel-raised); color: var(--ink); border-color: rgba(26,62,67,.25); }
 .help-button { width: 32px; height: 32px; border-radius: 50%; font-size: 14px; font-weight: 700; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.theme-toggle { width: 34px; height: 34px; border-radius: 50%; font-size: 15px; }
+.theme-toggle[aria-checked="true"] { color: #d7a64e; }
 .workspace { flex: 1; min-height: 0; display: flex; padding: 16px 20px 20px; gap: 16px; }
 
 .element-drawer { width: 562px; min-width: 562px; max-height: calc(100vh - 98px); align-self: stretch; display: flex; flex-direction: column; padding: 17px 17px 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 4px 18px rgba(29,60,55,.035); transition: width .2s, min-width .2s, padding .2s; overflow: hidden; }
@@ -229,7 +232,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #78b9a2; outlin
 }
 
 :root {
-  font-family: "Geist", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Funnel Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
 .material-tools {
@@ -280,3 +283,132 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #78b9a2; outlin
   .brush-control input { width: 52px; }
   .eraser-button { min-height: 27px; padding: 0 6px; }
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e7f0ec;
+  --muted: #a5b8b1;
+  --faint: #829790;
+  --base: #111a18;
+  --panel: #1a2724;
+  --panel-raised: #22332e;
+  --line: rgba(205, 229, 218, .13);
+  --mint: #65c79d;
+}
+
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .icon-button,
+:root[data-theme="dark"] .tool-button,
+:root[data-theme="dark"] .switch-control,
+:root[data-theme="dark"] .reaction-card,
+:root[data-theme="dark"] .reaction-guide,
+:root[data-theme="dark"] .help-dialog {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .icon-button:hover,
+:root[data-theme="dark"] .tool-button:hover,
+:root[data-theme="dark"] .switch-control:hover {
+  background-color: var(--panel-raised);
+  border-color: rgba(205, 229, 218, .26);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .eyebrow,
+:root[data-theme="dark"] .atom-count,
+:root[data-theme="dark"] .drawer-footer,
+:root[data-theme="dark"] .series-label,
+:root[data-theme="dark"] .particle-count,
+:root[data-theme="dark"] .lab-footer {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .element-card {
+  border-color: color-mix(in srgb, var(--element-color), transparent 58%);
+  background: color-mix(in srgb, var(--element-color), #15211e 82%);
+}
+
+:root[data-theme="dark"] .element-card:hover {
+  background: color-mix(in srgb, var(--element-color), #15211e 72%);
+}
+
+:root[data-theme="dark"] .element-card.is-unavailable {
+  border-color: #3b4944;
+  background: #25312d;
+}
+
+:root[data-theme="dark"] .element-card.is-unavailable:hover {
+  border-color: #53625c;
+  background: #2b3934;
+}
+
+:root[data-theme="dark"] .element-number,
+:root[data-theme="dark"] .element-card.is-unavailable .element-symbol {
+  color: #9fb0aa;
+}
+
+:root[data-theme="dark"] .element-symbol {
+  color: color-mix(in srgb, var(--element-color), #ecf5f1 22%);
+}
+
+:root[data-theme="dark"] .switch-control.is-on {
+  background: #20372f;
+  border-color: rgba(101, 199, 157, .38);
+}
+
+:root[data-theme="dark"] .switch-symbol { background: #2b3b36; color: #a5bbb2; }
+:root[data-theme="dark"] .switch-control.is-on .switch-symbol { background: #29483a; color: #82d8ae; }
+:root[data-theme="dark"] .switch-copy strong { color: #d9e7e1; }
+:root[data-theme="dark"] .switch-copy small { color: #93a69e; }
+:root[data-theme="dark"] .ignition-control { background: #30291c; }
+:root[data-theme="dark"] .ignition-control.is-on { background: #3a301d; }
+
+:root[data-theme="dark"] .sandbox {
+  border-color: #354a42;
+  background: radial-gradient(ellipse at 50% 40%, #1b2b26 0%, #14201d 100%);
+}
+
+:root[data-theme="dark"] .sandbox.has-room-physics {
+  background: radial-gradient(ellipse at 50% 38%, #20342b 0%, #17251f 100%);
+}
+
+:root[data-theme="dark"] .sandbox-label { color: #a0b7ad; }
+:root[data-theme="dark"] .empty-state h2 { color: #dce9e3; }
+:root[data-theme="dark"] .empty-state p { color: #9aafa6; }
+:root[data-theme="dark"] .orbit-plus { color: #b0c1ba; }
+:root[data-theme="dark"] .selected-material strong { color: #d5e5dd; }
+:root[data-theme="dark"] .selected-material small,
+:root[data-theme="dark"] .brush-control,
+:root[data-theme="dark"] .brush-control output { color: #9cb0a7; }
+:root[data-theme="dark"] .selected-swatch { border-color: rgba(230, 245, 237, .2); }
+:root[data-theme="dark"] .eraser-button[aria-pressed="true"] { background: #3a2925; color: #f0a392; }
+
+:root[data-theme="dark"] .reaction-copy p { color: #a4b8af; }
+:root[data-theme="dark"] .reaction-guide summary { color: #d5e4dc; }
+:root[data-theme="dark"] .reaction-total { color: #97aaa2; }
+:root[data-theme="dark"] .guide-reaction { border-color: #33433d; background: #202e29; }
+:root[data-theme="dark"] .guide-equation { color: #d7e8df; }
+:root[data-theme="dark"] .guide-product { color: #a0b3aa; }
+:root[data-theme="dark"] .reaction-badge,
+:root[data-theme="dark"] .reaction-badge.mixture { background: #2b3833; color: #b0c0b9; }
+:root[data-theme="dark"] .reaction-badge.reaction { background: #203a2e; color: #8bd1a9; }
+:root[data-theme="dark"] .reaction-badge.needs-energy { background: #3b301b; color: #ecc578; }
+:root[data-theme="dark"] .reaction-icon { background: #38311f; color: #e1bf70; }
+:root[data-theme="dark"] .reaction-icon.reaction { background: #203a2e; color: #8bd1a9; }
+:root[data-theme="dark"] .reaction-icon.mixture { background: #2b3833; color: #b0c0b9; }
+:root[data-theme="dark"] .reaction-icon.needs-energy { background: #3b301b; color: #ecc578; }
+
+:root[data-theme="dark"] .material-tooltip {
+  border-color: #455951;
+  background: rgba(27, 41, 36, .97);
+  color: #d9e8e0;
+}
+
+:root[data-theme="dark"] .material-tooltip strong { color: #f0f6f2; }
+:root[data-theme="dark"] .help-dialog { border-color: #3a4b44; }
+:root[data-theme="dark"] .help-dialog p { color: #b0c1ba; }
+:root[data-theme="dark"] .help-dialog strong { color: #7ed0a7; }
+:root[data-theme="dark"] .help-dialog .dialog-note { color: #9aacA4; }
+:root[data-theme="dark"] .lab-footer kbd { border-color: #3d4c46; background: #22312c; color: #b5c5bd; }
+:root[data-theme="dark"] .mobile-drawer-scrim.is-visible { background: rgba(5, 12, 10, .62); }

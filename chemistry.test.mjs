@@ -28,7 +28,7 @@ test("the complete periodic table has unique, positioned elements", () => {
 });
 
 test("the expanded reaction guide contains unique, atom-balanced reaction recipes", () => {
-  assert.ok(REACTIONS.length >= 150, `Expected at least 150 recipes, received ${REACTIONS.length}`);
+  assert.ok(REACTIONS.length >= 250, `Expected at least 250 recipes, received ${REACTIONS.length}`);
   assert.equal(new Set(REACTIONS.map((reaction) => reaction.id)).size, REACTIONS.length);
   for (const reaction of REACTIONS) {
     const products = atomTotals(reaction.products);
@@ -77,6 +77,16 @@ test("common combustion, oxide, salt, and molecular reactions are included", () 
   assert.equal(findReaction(["H", "H"]).reaction.product, "H2");
   assert.deepEqual(findReaction(["H2", "Cl2"]).products, { HCl: 2 });
   assert.deepEqual(findReaction(["N2", "O2"]).products, { NO: 2 });
+});
+
+test("broader transition, lanthanide, actinide, and noble-gas chemistry is modeled", () => {
+  for (const symbol of ["Sc", "Y", "La", "Ce", "Lu", "Tc", "Hf", "Xe", "U", "Pu"]) {
+    assert.ok(SUPPORTED_ELEMENT_SYMBOLS.has(symbol), `${symbol} should have at least one modeled reaction`);
+  }
+  assert.equal(findReaction(["Al", "Al", "Fe2O3"], { sparkEnabled: true }).reaction.id, "thermite");
+  assert.equal(findReaction(["Cl2", "KBr", "KBr"]).reaction.id, "chlorine-potassium-bromide");
+  assert.deepEqual(findReaction(["NaOH", "HCl"]).products, { NaCl: 1, H2O: 1 });
+  assert.deepEqual(findReaction(["H2O2", "H2O2"], { sparkEnabled: true }).products, { H2O: 2, O2: 1 });
 });
 
 test("room-temperature phase data covers gas, liquid, solid, and uncertain elements", () => {

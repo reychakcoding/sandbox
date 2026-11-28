@@ -83,6 +83,17 @@ test("multi-product reactions preserve all atom-pixels across molecular reactant
   assert.deepEqual(world.atomInventory(), inventory);
 });
 
+test("single-species decomposition preserves atom-pixels and elemental inventory", () => {
+  const world = new SandSimulation(24, 20);
+  assert.equal(world.paintMolecule("H2O2", 10, 8), 4);
+  assert.equal(world.paintMolecule("H2O2", 12, 8), 4);
+  const inventory = world.atomInventory();
+  const events = world.step({ roomPhysics: false, autoReact: false, sparkEnabled: true });
+  assert.ok(events.some((event) => event.status === "reaction" && event.products.H2O === 2 && event.products.O2 === 1));
+  assert.equal(world.count(), 8);
+  assert.deepEqual(world.atomInventory(), inventory);
+});
+
 test("molecule pixels stay grouped while moving through the room-temperature sandbox", () => {
   const world = new SandSimulation(24, 24);
   assert.equal(world.paintMolecule("H2O", 12, 4), 3);

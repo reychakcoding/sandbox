@@ -9,6 +9,9 @@ const emptyState = document.querySelector("#empty-state");
 const drawer = document.querySelector("#element-drawer");
 const drawerToggle = document.querySelector("#drawer-toggle");
 const drawerScrim = document.querySelector("#drawer-scrim");
+const themeToggle = document.querySelector("#theme-toggle");
+const themeColor = document.querySelector('meta[name="theme-color"]');
+const modeledElementCount = document.querySelector("#modeled-element-count");
 const physicsToggle = document.querySelector("#physics-toggle");
 const autoToggle = document.querySelector("#auto-toggle");
 const ignitionToggle = document.querySelector("#ignition-toggle");
@@ -42,6 +45,17 @@ let lastSimTime = 0;
 let lastRenderTime = 0;
 let journalKey = "";
 let cachedCount = -1;
+
+function updateTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeToggle.setAttribute("aria-checked", String(dark));
+  themeToggle.setAttribute("aria-label", dark ? "Light mode" : "Dark mode");
+  themeToggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  themeToggle.querySelector(".theme-icon").textContent = dark ? "☀" : "☾";
+  themeColor.content = dark ? "#111b19" : "#f2f5f2";
+}
+
+modeledElementCount.textContent = SUPPORTED_ELEMENT_SYMBOLS.size;
 
 function addSeriesLabel(text, row) {
   const label = document.createElement("div");
@@ -367,6 +381,9 @@ drawerToggle.addEventListener("click", () => setDrawerOpen(drawer.classList.cont
 document.querySelector("#mobile-table-button").addEventListener("click", () => setDrawerOpen(true));
 drawerScrim.addEventListener("click", () => setDrawerOpen(false));
 document.querySelector("#help-button").addEventListener("click", () => helpDialog.showModal());
+themeToggle.addEventListener("click", () => {
+  updateTheme(themeToggle.getAttribute("aria-checked") !== "true");
+});
 helpDialog.addEventListener("click", (event) => {
   if (event.target === helpDialog) helpDialog.close();
 });
@@ -374,6 +391,7 @@ window.addEventListener("resize", resizeWorld);
 window.addEventListener("orientationchange", resizeWorld);
 
 selectMaterial(selectedSymbol);
+updateTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
 renderReactionGuide();
 updateModes();
 updateEnvironmentLabel();

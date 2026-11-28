@@ -1,4 +1,4 @@
-import { COMPOUNDS, ELEMENTS, REACTIONS, findReaction } from "./chemistry.js";
+import { COMPOUNDS, ELEMENTS, REACTIONS, SINGLE_SPECIES_REACTANTS, findReaction } from "./chemistry.js";
 
 const CATEGORY_COLORS = {
   alkali: "#e89b56",
@@ -461,7 +461,7 @@ export class SandSimulation {
             return Math.abs(cellX - x) <= 3 && Math.abs(cellY - y) <= 3;
           }));
         const symbols = nearbyGroups.map((group) => group.symbol);
-        if (new Set(symbols).size < 2) continue;
+        if (new Set(symbols).size < 2 && !symbols.some((symbol) => SINGLE_SPECIES_REACTANTS.has(symbol))) continue;
         const result = findReaction(symbols, { autoReact, sparkEnabled: sparkAvailable });
         if (result.status === "needs-energy") {
           const noticeKey = `${result.reaction.id}:${Math.floor(x / 8)}:${Math.floor(y / 8)}`;

@@ -268,6 +268,95 @@ for (const [symbol, name, atoms] of oxideCompounds) {
   addCompound(symbol, name, "solid", atoms, `${name} can form under suitable oxygen and temperature conditions; simple contact at room temperature is not implied.`);
 }
 
+const extendedCompounds = [
+  ["Fe2O3", "Iron(III) oxide", "solid", { Fe: 2, O: 3 }],
+  ["Sc2O3", "Scandium oxide", "solid", { Sc: 2, O: 3 }],
+  ["ScCl3", "Scandium chloride", "solid", { Sc: 1, Cl: 3 }],
+  ["ScF3", "Scandium fluoride", "solid", { Sc: 1, F: 3 }],
+  ["Sc2S3", "Scandium sulfide", "solid", { Sc: 2, S: 3 }],
+  ["Y2O3", "Yttrium oxide", "solid", { Y: 2, O: 3 }],
+  ["YCl3", "Yttrium chloride", "solid", { Y: 1, Cl: 3 }],
+  ["YF3", "Yttrium fluoride", "solid", { Y: 1, F: 3 }],
+  ["Y2S3", "Yttrium sulfide", "solid", { Y: 2, S: 3 }],
+  ["Nb2O5", "Niobium(V) oxide", "solid", { Nb: 2, O: 5 }],
+  ["NbCl5", "Niobium(V) chloride", "solid", { Nb: 1, Cl: 5 }],
+  ["NbS2", "Niobium disulfide", "solid", { Nb: 1, S: 2 }],
+  ["TcO2", "Technetium dioxide", "solid", { Tc: 1, O: 2 }],
+  ["TcCl4", "Technetium tetrachloride", "solid", { Tc: 1, Cl: 4 }],
+  ["RuO2", "Ruthenium dioxide", "solid", { Ru: 1, O: 2 }],
+  ["RuCl3", "Ruthenium(III) chloride", "solid", { Ru: 1, Cl: 3 }],
+  ["RhCl3", "Rhodium(III) chloride", "solid", { Rh: 1, Cl: 3 }],
+  ["PdO", "Palladium(II) oxide", "solid", { Pd: 1, O: 1 }],
+  ["PdCl2", "Palladium(II) chloride", "solid", { Pd: 1, Cl: 2 }],
+  ["Sb2O3", "Antimony(III) oxide", "solid", { Sb: 2, O: 3 }],
+  ["SbCl3", "Antimony(III) chloride", "solid", { Sb: 1, Cl: 3 }],
+  ["KrF2", "Krypton difluoride", "solid", { Kr: 1, F: 2 }],
+  ["XeF2", "Xenon difluoride", "solid", { Xe: 1, F: 2 }],
+  ["XeF4", "Xenon tetrafluoride", "solid", { Xe: 1, F: 4 }],
+  ["XeF6", "Xenon hexafluoride", "solid", { Xe: 1, F: 6 }],
+  ["HfO2", "Hafnium dioxide", "solid", { Hf: 1, O: 2 }],
+  ["HfCl4", "Hafnium tetrachloride", "solid", { Hf: 1, Cl: 4 }],
+  ["Ta2O5", "Tantalum(V) oxide", "solid", { Ta: 2, O: 5 }],
+  ["TaCl5", "Tantalum(V) chloride", "solid", { Ta: 1, Cl: 5 }],
+  ["Re2O7", "Rhenium(VII) oxide", "solid", { Re: 2, O: 7 }],
+  ["ReCl3", "Rhenium(III) chloride", "solid", { Re: 1, Cl: 3 }],
+  ["OsO4", "Osmium tetroxide", "solid", { Os: 1, O: 4 }],
+  ["OsCl4", "Osmium tetrachloride", "solid", { Os: 1, Cl: 4 }],
+  ["IrO2", "Iridium dioxide", "solid", { Ir: 1, O: 2 }],
+  ["IrCl3", "Iridium(III) chloride", "solid", { Ir: 1, Cl: 3 }],
+  ["PtO2", "Platinum dioxide", "solid", { Pt: 1, O: 2 }],
+  ["PtCl2", "Platinum(II) chloride", "solid", { Pt: 1, Cl: 2 }],
+  ["AuCl3", "Gold(III) chloride", "solid", { Au: 1, Cl: 3 }],
+  ["Tl2O", "Thallium(I) oxide", "solid", { Tl: 2, O: 1 }],
+  ["TlCl", "Thallium(I) chloride", "solid", { Tl: 1, Cl: 1 }],
+  ["Bi2O3", "Bismuth(III) oxide", "solid", { Bi: 2, O: 3 }],
+  ["BiCl3", "Bismuth(III) chloride", "solid", { Bi: 1, Cl: 3 }],
+  ["BaCl2", "Barium chloride", "solid", { Ba: 1, Cl: 2 }],
+  ["BaSO4", "Barium sulfate", "solid", { Ba: 1, S: 1, O: 4 }],
+  ["PbI2", "Lead(II) iodide", "solid", { Pb: 1, I: 2 }],
+  ["PoO2", "Polonium dioxide", "solid", { Po: 1, O: 2 }],
+  ["PoCl4", "Polonium tetrachloride", "solid", { Po: 1, Cl: 4 }],
+  ["Ac2O3", "Actinium oxide", "solid", { Ac: 2, O: 3 }],
+  ["ThO2", "Thorium dioxide", "solid", { Th: 1, O: 2 }],
+  ["Pa2O5", "Protactinium(V) oxide", "solid", { Pa: 2, O: 5 }],
+  ["UO2", "Uranium dioxide", "solid", { U: 1, O: 2 }],
+  ["NpO2", "Neptunium dioxide", "solid", { Np: 1, O: 2 }],
+  ["PuO2", "Plutonium dioxide", "solid", { Pu: 1, O: 2 }],
+  ["Am2O3", "Americium(III) oxide", "solid", { Am: 2, O: 3 }],
+  ["Cm2O3", "Curium(III) oxide", "solid", { Cm: 2, O: 3 }],
+  ["KClO3", "Potassium chlorate", "solid", { K: 1, Cl: 1, O: 3 }],
+];
+
+const lanthanideOxides = [
+  ["La", "La2O3", { La: 2, O: 3 }], ["Ce", "CeO2", { Ce: 1, O: 2 }],
+  ["Pr", "Pr6O11", { Pr: 6, O: 11 }], ["Nd", "Nd2O3", { Nd: 2, O: 3 }],
+  ["Pm", "Pm2O3", { Pm: 2, O: 3 }], ["Sm", "Sm2O3", { Sm: 2, O: 3 }],
+  ["Eu", "Eu2O3", { Eu: 2, O: 3 }], ["Gd", "Gd2O3", { Gd: 2, O: 3 }],
+  ["Tb", "Tb4O7", { Tb: 4, O: 7 }], ["Dy", "Dy2O3", { Dy: 2, O: 3 }],
+  ["Ho", "Ho2O3", { Ho: 2, O: 3 }], ["Er", "Er2O3", { Er: 2, O: 3 }],
+  ["Tm", "Tm2O3", { Tm: 2, O: 3 }], ["Yb", "Yb2O3", { Yb: 2, O: 3 }],
+  ["Lu", "Lu2O3", { Lu: 2, O: 3 }],
+];
+
+for (const [metal, oxide, atoms] of lanthanideOxides) {
+  const name = elementNameBySymbol.get(metal);
+  extendedCompounds.push(
+    [oxide, `${name} oxide`, "solid", atoms],
+    [`${metal}Cl3`, `${name} chloride`, "solid", { [metal]: 1, Cl: 3 }],
+  );
+}
+
+const radioactiveElements = new Set(["Tc", "Pm", "Po", "Ac", "Pa", "U", "Np", "Pu", "Am", "Cm"]);
+for (const [symbol, name, phase, atoms] of extendedCompounds) {
+  const radioactive = [...radioactiveElements].some((element) => symbol.startsWith(element));
+  const description = symbol === "OsO4"
+    ? "Osmium tetroxide is highly toxic; the model does not simulate exposure."
+    : radioactive
+      ? `${name} is radioactive; this balanced recipe is included for classroom stoichiometry only.`
+      : `${name} forms under suitable conditions; simple contact at room temperature is not implied.`;
+  addCompound(symbol, name, phase, atoms, description);
+}
+
 function rule(id, ingredients, product, equation, explanation, productCount = 1, options = {}) {
   return {
     id, ingredients, product, products: { [product]: productCount }, equation, explanation, productCount,
@@ -405,6 +494,14 @@ for (const symbol of [
   addSynthesis(symbol);
 }
 
+for (const [symbol, name, phase, atoms] of extendedCompounds) {
+  const radioactive = [...radioactiveElements].some((element) => symbol.startsWith(element));
+  const explanation = radioactive
+    ? `${name} is radioactive; this balanced synthesis is included for stoichiometry practice, with real-world handling and conditions not modeled.`
+    : `${name} can form under suitable laboratory conditions; kinetics and detailed preparation are not modeled.`;
+  addSynthesis(symbol, explanation, { needsSpark: true });
+}
+
 for (const [symbol, atoms] of [
   ["H2", { H: 2 }], ["N2", { N: 2 }], ["O2", { O: 2 }], ["F2", { F: 2 }],
   ["Cl2", { Cl: 2 }], ["Br2", { Br: 2 }], ["I2", { I: 2 }],
@@ -444,6 +541,29 @@ REACTIONS.push(
   multiProductRule("sulfur-dioxide-molecule-synthesis", { S: 1, O2: 1 }, { SO2: 1 }, "S + O₂ → SO₂", "Sulfur burns in oxygen to form sulfur dioxide.", { needsSpark: true, effect: "flash" }),
   multiProductRule("nitric-oxide-molecule-synthesis", { N2: 1, O2: 1 }, { NO: 2 }, "N₂ + O₂ → 2NO", "Nitrogen and oxygen form nitric oxide only at very high temperatures; the required conditions are simplified.", { needsSpark: true }),
   multiProductRule("sulfur-trioxide-oxidation", { SO2: 2, O2: 1 }, { SO3: 2 }, "2SO₂ + O₂ → 2SO₃", "Sulfur dioxide can be oxidized to sulfur trioxide; industrial production uses a catalyst and controlled conditions not modeled here.", { needsSpark: true }),
+  multiProductRule("thermite", { Al: 2, Fe2O3: 1 }, { Al2O3: 1, Fe: 2 }, "2Al + Fe₂O₃ → Al₂O₃ + 2Fe", "The thermite reaction is a highly exothermic metal-oxide reduction; the brief visual flash is stylized and no heat transfer is simulated.", { needsSpark: true, effect: "blast", blastRadius: 4 }),
+  multiProductRule("iron-oxide-reduction", { Fe2O3: 1, CO: 3 }, { Fe: 2, CO2: 3 }, "Fe₂O₃ + 3CO → 2Fe + 3CO₂", "Carbon monoxide reduces iron(III) oxide to iron at elevated temperature; carbon monoxide is toxic and exposure is not modeled.", { needsSpark: true }),
+  multiProductRule("copper-oxide-reduction", { CuO: 1, H2: 1 }, { Cu: 1, H2O: 1 }, "CuO + H₂ → Cu + H₂O", "Hydrogen reduces heated copper(II) oxide to copper and water.", { needsSpark: true }),
+  multiProductRule("zinc-thermite", { Zn: 1, CuO: 1 }, { ZnO: 1, Cu: 1 }, "Zn + CuO → ZnO + Cu", "Zinc reduces copper(II) oxide to copper; heat and surface conditions are simplified.", { needsSpark: true }),
+  multiProductRule("chlorine-potassium-bromide", { Cl2: 1, KBr: 2 }, { KCl: 2, Br2: 1 }, "Cl₂ + 2KBr → 2KCl + Br₂", "Chlorine, a more reactive halogen, displaces bromine from potassium bromide in solution.", { needsSpark: false }),
+  multiProductRule("chlorine-sodium-bromide", { Cl2: 1, NaBr: 2 }, { NaCl: 2, Br2: 1 }, "Cl₂ + 2NaBr → 2NaCl + Br₂", "Chlorine displaces bromine from sodium bromide in solution.", { needsSpark: false }),
+  multiProductRule("chlorine-potassium-iodide", { Cl2: 1, KI: 2 }, { KCl: 2, I2: 1 }, "Cl₂ + 2KI → 2KCl + I₂", "Chlorine displaces iodine from potassium iodide in solution.", { needsSpark: false }),
+  multiProductRule("chlorine-sodium-iodide", { Cl2: 1, NaI: 2 }, { NaCl: 2, I2: 1 }, "Cl₂ + 2NaI → 2NaCl + I₂", "Chlorine displaces iodine from sodium iodide in solution.", { needsSpark: false }),
+  multiProductRule("bromine-potassium-iodide", { Br2: 1, KI: 2 }, { KBr: 2, I2: 1 }, "Br₂ + 2KI → 2KBr + I₂", "Bromine displaces iodine from potassium iodide in solution.", { needsSpark: false }),
+  multiProductRule("bromine-sodium-iodide", { Br2: 1, NaI: 2 }, { NaBr: 2, I2: 1 }, "Br₂ + 2NaI → 2NaBr + I₂", "Bromine displaces iodine from sodium iodide in solution.", { needsSpark: false }),
+  multiProductRule("fluorine-sodium-chloride", { F2: 1, NaCl: 2 }, { NaF: 2, Cl2: 1 }, "F₂ + 2NaCl → 2NaF + Cl₂", "Fluorine is more reactive than chlorine and can displace it from sodium chloride; the very hazardous conditions are not modeled.", { needsSpark: true }),
+  multiProductRule("sodium-hydrochloric-acid", { NaOH: 1, HCl: 1 }, { NaCl: 1, H2O: 1 }, "NaOH + HCl → NaCl + H₂O", "A strong acid and strong base neutralize to form water and sodium chloride; aqueous state is represented by contact.", { needsSpark: false }),
+  multiProductRule("potassium-hydrochloric-acid", { KOH: 1, HCl: 1 }, { KCl: 1, H2O: 1 }, "KOH + HCl → KCl + H₂O", "A strong acid and strong base neutralize to form water and potassium chloride.", { needsSpark: false }),
+  multiProductRule("sodium-hydrobromic-acid", { NaOH: 1, HBr: 1 }, { NaBr: 1, H2O: 1 }, "NaOH + HBr → NaBr + H₂O", "A strong acid and strong base neutralize to form water and sodium bromide.", { needsSpark: false }),
+  multiProductRule("potassium-hydrobromic-acid", { KOH: 1, HBr: 1 }, { KBr: 1, H2O: 1 }, "KOH + HBr → KBr + H₂O", "A strong acid and strong base neutralize to form water and potassium bromide.", { needsSpark: false }),
+  multiProductRule("nitric-acid-neutralization", { HNO3: 1, NaOH: 1 }, { NaNO3: 1, H2O: 1 }, "HNO₃ + NaOH → NaNO₃ + H₂O", "Nitric acid and sodium hydroxide neutralize to form sodium nitrate and water.", { needsSpark: false }),
+  multiProductRule("sulfuric-acid-neutralization", { H2SO4: 1, NaOH: 2 }, { Na2SO4: 1, H2O: 2 }, "H₂SO₄ + 2NaOH → Na₂SO₄ + 2H₂O", "Sulfuric acid and sodium hydroxide neutralize to form sodium sulfate and water.", { needsSpark: false }),
+  multiProductRule("silver-chloride-precipitation", { AgNO3: 1, NaCl: 1 }, { AgCl: 1, NaNO3: 1 }, "AgNO₃ + NaCl → AgCl↓ + NaNO₃", "In aqueous solution, silver ions and chloride ions form a white silver chloride precipitate.", { needsSpark: false }),
+  multiProductRule("lead-iodide-precipitation", { "Pb(NO3)2": 1, KI: 2 }, { PbI2: 1, KNO3: 2 }, "Pb(NO₃)₂ + 2KI → PbI₂↓ + 2KNO₃", "In aqueous solution, lead(II) ions and iodide ions form a bright yellow lead(II) iodide precipitate; lead compounds are toxic and exposure is not modeled.", { needsSpark: false }),
+  multiProductRule("barium-sulfate-precipitation", { BaCl2: 1, Na2SO4: 1 }, { BaSO4: 1, NaCl: 2 }, "BaCl₂ + Na₂SO₄ → BaSO₄↓ + 2NaCl", "In aqueous solution, barium and sulfate ions form an insoluble barium sulfate precipitate.", { needsSpark: false }),
+  multiProductRule("hydrogen-peroxide-decomposition", { H2O2: 2 }, { H2O: 2, O2: 1 }, "2H₂O₂ → 2H₂O + O₂", "Hydrogen peroxide decomposes into water and oxygen; catalysts such as manganese dioxide speed it up, but are not modeled.", { needsSpark: true }),
+  multiProductRule("calcium-carbonate-decomposition", { CaCO3: 1 }, { CaO: 1, CO2: 1 }, "CaCO₃ → CaO + CO₂", "Heating calcium carbonate decomposes it into calcium oxide and carbon dioxide.", { needsSpark: true }),
+  multiProductRule("potassium-chlorate-decomposition", { KClO3: 2 }, { KCl: 2, O2: 3 }, "2KClO₃ → 2KCl + 3O₂", "Heating potassium chlorate releases oxygen and leaves potassium chloride; the reaction conditions are simplified.", { needsSpark: true }),
 );
 
 for (const [symbol, name, phase, atoms] of [
@@ -453,12 +573,24 @@ for (const [symbol, name, phase, atoms] of [
   ["C2H2", "Ethyne", "gas", { C: 2, H: 2 }],
   ["C2H4", "Ethene", "gas", { C: 2, H: 4 }],
   ["C2H6", "Ethane", "gas", { C: 2, H: 6 }],
+  ["NaNO3", "Sodium nitrate", "solid", { Na: 1, N: 1, O: 3 }],
+  ["KNO3", "Potassium nitrate", "solid", { K: 1, N: 1, O: 3 }],
+  ["Ca(NO3)2", "Calcium nitrate", "solid", { Ca: 1, N: 2, O: 6 }],
+  ["AgNO3", "Silver nitrate", "solid", { Ag: 1, N: 1, O: 3 }],
+  ["Pb(NO3)2", "Lead(II) nitrate", "solid", { Pb: 1, N: 2, O: 6 }],
+  ["HNO3", "Nitric acid", "liquid", { H: 1, N: 1, O: 3 }],
+  ["H2SO4", "Sulfuric acid", "liquid", { H: 2, S: 1, O: 4 }],
+  ["Na2SO4", "Sodium sulfate", "solid", { Na: 2, S: 1, O: 4 }],
 ]) {
   addCompound(symbol, name, phase, atoms, `${name} is formed in a curated reaction; detailed reaction pathways and conditions are not modeled.`);
 }
 
 export const SUPPORTED_ELEMENT_SYMBOLS = new Set(REACTIONS.flatMap((reaction) =>
   Object.keys(reaction.ingredients).flatMap((symbol) => COMPOUNDS[symbol] ? Object.keys(COMPOUNDS[symbol].atoms) : [symbol]),
+));
+
+export const SINGLE_SPECIES_REACTANTS = new Set(REACTIONS.flatMap((reaction) =>
+  Object.keys(reaction.ingredients).length === 1 ? Object.keys(reaction.ingredients) : [],
 ));
 
 const reactionsByInput = new Map();
