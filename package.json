@@ -1,0 +1,8 @@
+{
+  "name": "elemental-chemistry-sandbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test chemistry.test.mjs simulation.test.mjs"
+  }
+}
