@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f5f2">
+    <meta name="description" content="A hands-on chemistry sandbox. Paint atoms into a falling-pixel lab, explore supported reactions, and see what forms.">
+    <title>Elemental — Chemistry Sandbox</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Elemental home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>elemental<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-note"><span class="live-dot"></span> A little lab for big ideas</div>
+        <button class="icon-button help-button" id="help-button" aria-label="How to play" title="How to play">?</button>
+      </header>
+
+      <div class="workspace">
+        <aside class="element-drawer" id="element-drawer" aria-label="Periodic table">
+          <div class="drawer-header">
+            <div>
+              <div class="eyebrow">ALL 118 ELEMENTS</div>
+              <h1>Periodic table</h1>
+            </div>
+            <button class="icon-button drawer-toggle" id="drawer-toggle" aria-label="Collapse periodic table" aria-expanded="true" title="Collapse periodic table">
+              <span aria-hidden="true">‹</span>
+            </button>
+          </div>
+          <p class="drawer-hint">Choose an element, then paint it into the sandbox.</p>
+          <div class="element-key">
+            <span><i class="key-dot supported"></i> modeled chemistry</span>
+            <span><i class="key-dot unavailable"></i> no recipe yet</span>
+          </div>
+          <div class="periodic-table-scroll">
+            <div class="periodic-table" id="periodic-table" aria-label="All chemical elements"></div>
+          </div>
+          <div class="drawer-footer"><span class="atom-mini">↗</span> Gray elements still paint into the lab; their chemistry is not modeled yet.</div>
+        </aside>
+
+        <section class="lab" aria-label="Chemistry sandbox">
+          <div class="lab-toolbar">
+            <button class="tool-button mobile-table-button" id="mobile-table-button" aria-label="Open periodic table">☷ <span>Elements</span></button>
+            <div class="lab-title">
+              <span class="eyebrow">THE PLAYGROUND</span>
+              <strong>Sandbox <span class="atom-count" id="atom-count">0 pieces</span></strong>
+            </div>
+            <div class="toolbar-actions">
+              <button class="tool-button reset-button" id="reset-button"><span aria-hidden="true">↻</span> Reset</button>
+            </div>
+          </div>
+
+          <div class="mode-controls" aria-label="Sandbox modes">
+            <button class="switch-control" id="physics-toggle" role="switch" aria-checked="false">
+              <span class="switch-symbol" aria-hidden="true">◌</span>
+              <span class="switch-copy"><strong>Room temperature</strong><small>Motion off</small></span>
+              <span class="switch-track" aria-hidden="true"><i></i></span>
+            </button>
+            <button class="switch-control is-on" id="auto-toggle" role="switch" aria-checked="true">
+              <span class="switch-symbol" aria-hidden="true">⟳</span>
+              <span class="switch-copy"><strong>Auto reactions</strong><small>React on contact</small></span>
+              <span class="switch-track" aria-hidden="true"><i></i></span>
+            </button>
+            <button class="switch-control ignition-control" id="ignition-toggle" role="switch" aria-checked="false" hidden>
+              <span class="switch-symbol" aria-hidden="true">✦</span>
+              <span class="switch-copy"><strong>Ignition energy</strong><small>One reaction</small></span>
+              <span class="switch-track" aria-hidden="true"><i></i></span>
+            </button>
+          </div>
+
+          <div class="material-tools" aria-label="Paint tools">
+            <div class="selected-material">
+              <span class="selected-swatch" id="selected-swatch"></span>
+              <span><strong id="selected-name">Hydrogen</strong><small id="selected-phase">H · gas</small></span>
+            </div>
+            <label class="brush-control" for="brush-size"><span>Brush</span><input id="brush-size" type="range" min="1" max="6" value="2"><output id="brush-value">2</output></label>
+            <button class="tool-button eraser-button" id="eraser-toggle" aria-pressed="false">⌫ <span>Erase</span></button>
+            <span class="particle-count" id="material-count">0 pixels</span>
+          </div>
+
+          <div class="sandbox" id="sandbox" aria-label="Drop elements here to explore reactions">
+            <canvas id="world-canvas" aria-label="Falling-sand chemistry simulation. Paint the selected element by dragging here." role="img"></canvas>
+            <div class="empty-state" id="empty-state">
+              <div class="empty-orbit" aria-hidden="true">
+                <span class="orbit-dot orbit-h">H</span>
+                <span class="orbit-dot orbit-o">O</span>
+                <span class="orbit-dot orbit-na">Na</span>
+                <span class="orbit-plus">+</span>
+              </div>
+              <h2>Start with an element</h2>
+              <p>Choose an element, then paint a few pixels.<br>Combine materials and watch what forms.</p>
+            </div>
+            <div class="sandbox-label" id="environment-state"><span class="live-dot"></span> STILL SANDBOX</div>
+            <div class="material-tooltip" id="material-tooltip" role="status" hidden></div>
+            <div class="explosion-overlay" id="explosion-overlay" aria-hidden="true"></div>
+          </div>
+
+          <section class="reaction-card" aria-live="polite" aria-atomic="true">
+            <div class="reaction-icon" id="reaction-icon" aria-hidden="true">✦</div>
+            <div class="reaction-copy">
+              <div class="eyebrow" id="reaction-eyebrow">REACTION JOURNAL</div>
+              <p id="reaction-message">Your discoveries will show up here. Try combining hydrogen and oxygen in the sandbox.</p>
+            </div>
+            <div class="reaction-badge" id="reaction-badge">READY</div>
+          </section>
+
+          <details class="reaction-guide">
+            <summary><span>Reaction guide</span><span id="reaction-total" class="reaction-total"></span></summary>
+            <div class="reaction-guide-list" id="reaction-guide-list"></div>
+          </details>
+
+          <footer class="lab-footer">
+            <span><kbd>Drag</kbd> to paint · <kbd>Right-click</kbd> to erase</span>
+            <span>Colored pixels are modeled; gray elements remain placeable</span>
+          </footer>
+        </section>
+      </div>
+
+      <dialog id="help-dialog" class="help-dialog">
+        <form method="dialog">
+          <button class="icon-button dialog-close" aria-label="Close">×</button>
+          <span class="eyebrow">WELCOME TO THE LAB</span>
+          <h2>Curiosity, meet chemistry.</h2>
+          <p>Choose any of the 118 elements and drag across the canvas to paint it as tiny material pixels. The selected material appears in the toolbar; hover pixels to identify them. Gray periodic-table entries remain paintable but have no reaction rule yet.</p>
+          <p><strong>Room temperature</strong> adds approximate granular motion: solids fall, liquids flow, and gases rise and diffuse. <strong>Auto reactions</strong> toggles whether curated reactions run on contact or wait for ignition where required. The brush slider changes paint size; Erase and right-click remove pixels.</p>
+          <p class="dialog-note">This is an educational, stylized model, not a molecular or hazard simulator. Reaction data is curated and atom-balanced, but the game simplifies conditions, reaction rates, density, and blast effects. Blast radii are visual gameplay effects, not real-world measurements. For example, barium and potassium do not explode just by touching.</p>
+          <button class="tool-button dialog-done">Got it</button>
+        </form>
+      </dialog>
+      <div class="mobile-drawer-scrim" id="drawer-scrim"></div>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
